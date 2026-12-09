@@ -14,7 +14,7 @@
         <span class="brand-mark" aria-hidden="true">c<span></span></span>
         <span>CHROMAT<small>Observa. Registra. Comprende.</small></span>
       </a>
-      <span class="environment"><span class="dot" aria-hidden="true"></span>Prototipo de investigación</span>
+      <span class="environment"><span class="dot" aria-hidden="true"></span>Monitoreo de cultivos</span>
     </header>
     <main id="main" class="shell">
       <section id="login-view" class="login-layout" aria-labelledby="login-title">
@@ -54,18 +54,13 @@
           </div>
           <div class="account-actions"><span id="role-badge" class="badge"></span><button id="logout" class="secondary" type="button">Cerrar sesión</button></div>
         </div>
-        <aside class="notice">
-          <span class="notice-symbol" aria-hidden="true">i</span>
-          <p><strong>Una herramienta experimental, no una indicación de cosecha.</strong>
-          HSV es una heurística experimental y CNN es un simulador, no una red entrenada. Los resultados no están validados científicamente.</p>
-        </aside>
         <section class="card sources-panel" aria-labelledby="sources-title">
-          <div class="section-heading">
+          <div class="section-heading sources-heading">
             <div><p class="eyebrow">01 · Selecciona el origen</p><h2 id="sources-title">Fuentes de monitoreo <span id="source-count" class="count">—</span></h2></div>
             <button id="refresh-sources" class="secondary" type="button">Actualizar fuentes</button>
           </div>
           <label class="search-field">Buscar fuente <input id="source-search" type="search" placeholder="Nombre, cultivo o identificador" autocomplete="off"></label>
-          <p class="muted source-help">“Activa” significa habilitada en el servidor, no conectada en tiempo real.</p>
+          <p class="muted source-help">Selecciona una fuente para consultar sus capturas y mediciones.</p>
           <p id="sources-message" class="muted" role="status" aria-live="polite"></p>
           <div id="sources" class="source-grid" aria-busy="false"></div>
         </section>
@@ -75,11 +70,11 @@
             <div><p class="eyebrow">02 · Explora las observaciones</p><h2 id="details-title" tabindex="-1"></h2><p id="source-description" class="muted"></p></div>
             <button id="refresh-details" class="secondary" type="button">Actualizar consulta</button>
           </div>
-          <nav class="section-nav" aria-label="Consulta de la fuente"><a href="#events-section">Bitácora de eventos</a><a href="#state-section">Estado agregado</a><a href="#history-section">Historial</a></nav>
+          <nav class="section-nav" aria-label="Consulta de la fuente"><a href="#events-section">Bitácora de eventos</a><a href="#state-section">Estado por cultivo</a><a href="#history-section">Historial</a></nav>
           <div id="event-overview" aria-live="polite"></div>
           <section id="events-section" class="card" aria-labelledby="events-title">
-            <div class="section-heading"><div><p class="eyebrow">Registro de la fuente</p><h3 id="events-title">Bitácora de eventos</h3></div><span class="badge neutral">Hasta 100 eventos</span></div>
-            <p class="muted">Ordenados por fecha de captura. “Oficial” identifica el resultado elegido por el servidor, no una validación científica.</p>
+            <div class="section-heading"><div><p class="eyebrow">Registro de la fuente</p><h3 id="events-title">Bitácora de eventos</h3></div><span id="events-live-status" class="live-status" role="status" aria-live="polite"><span class="live-dot" aria-hidden="true"></span><span>Esperando eventos</span></span></div>
+            <p class="muted">Capturas, clasificación y mediciones ordenadas por fecha.</p>
             <div class="event-tools">
               <label>Estado <select id="event-status"><option value="all">Todos los estados</option><option value="completed">Completados</option><option value="pending">Pendientes</option><option value="processing">Procesando</option><option value="failed">Con fallo</option></select></label>
               <label class="event-search">Buscar evento <input id="event-search" type="search" placeholder="Identificador del evento" autocomplete="off"></label>
@@ -88,19 +83,19 @@
             <div id="events" aria-live="polite" aria-busy="false"></div>
           </section>
           <section id="state-section" class="card" aria-labelledby="state-title">
-            <div class="section-heading"><div><p class="eyebrow">Una vista en conjunto</p><h3 id="state-title">Estado agregado</h3></div><span class="badge neutral">Observaciones elegibles</span></div>
-            <p class="muted">Resumen calculado según las reglas del servidor. No todos los eventos se incluyen; no representa un porcentaje de maduración.</p>
+            <div class="section-heading"><div><p class="eyebrow">Una vista en conjunto</p><h3 id="state-title">Estado por cultivo</h3></div><span class="badge neutral">Resumen de la fuente</span></div>
+            <p class="muted">Consulta la etapa actual y su secuencia de observaciones para cada cultivo.</p>
             <div id="state" aria-live="polite" aria-busy="false"></div>
           </section>
           <section id="history-section" class="card" aria-labelledby="history-title">
-            <div class="section-heading"><div><p class="eyebrow">Trazabilidad</p><h3 id="history-title">Historial de observaciones aceptadas</h3></div><span class="badge neutral">Hasta 100 observaciones</span></div>
-            <p class="muted">Ordenado por fecha de captura. La confianza es un valor no calibrado del algoritmo, no una probabilidad científica.</p>
+            <div class="section-heading"><div><p class="eyebrow">Trazabilidad</p><h3 id="history-title">Historial de observaciones</h3></div><span class="badge neutral">Últimos registros</span></div>
+            <p class="muted">Revisa cambios de etapa, continuidad y fecha de cada observación.</p>
             <div id="state-history" aria-live="polite" aria-busy="false"></div>
           </section>
         </section>
         <p id="dashboard-error" class="error" role="alert" hidden></p>
       </section>
-      <footer class="footer"><strong>CHROMAT</strong><span>Observaciones para comprender, no para prescribir.</span><span>Las fechas del panel se muestran en UTC.</span></footer>
+      <footer class="footer"><strong>CHROMAT</strong><span>Imágenes y observaciones de tus fuentes de monitoreo.</span><span>Las fechas del panel se muestran en UTC.</span></footer>
     </main>
     <script type="module" src="/panel/app.js"></script>
   </body>

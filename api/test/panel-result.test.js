@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { filterEvents, measurement, readOfficialResult, summarizeEvents } from "../../web/public/app.js";
+import { compareEvents, filterEvents, measurement, readOfficialResult, summarizeEvents } from "../../web/public/app.js";
 
 test("panel lee la clasificación oficial serializada por MariaDB o como objeto", () => {
   const result = { algorithm: "hsv", algorithm_version: "1", classification: "maduro", confidence: 0.8 };
@@ -37,4 +37,18 @@ test("resumen y filtros solo cuentan los eventos consultados sin alterar sus dat
   assert.deepEqual(filterEvents(events, "completed", "ab"), [events[0]]);
   assert.deepEqual(filterEvents(events, "failed", "ab"), []);
   assert.equal(events.length, 4);
+});
+
+test("la consulta en vivo distingue capturas nuevas de resultados que cambiaron", () => {
+  const initial = [{ event_id: "one", status: "pending", current_result: null }];
+  assert.deepEqual(compareEvents(null, initial), { newCount: 0, resultsChanged: false });
+  assert.deepEqual(compareEvents(initial, [...initial, { event_id: "two", status: "pending" }]), {
+    newCount: 1,
+    resultsChanged: false,
+  });
+  assert.deepEqual(compareEvents(initial, [{
+    ...initial[0],
+    status: "completed",
+    current_result: { run_id: 3 },
+  }]), { newCount: 0, resultsChanged: true });
 });

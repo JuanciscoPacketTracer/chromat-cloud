@@ -105,17 +105,18 @@ sin generar otro evento; no evaluar la exactitud científica en esta etapa.
 **Alcance.** A partir de la prueba anterior, priorizar una consulta clara de
 fuentes, eventos, resultado oficial, estado agregado e historial; distinguir
 pendiente, procesando, fallo y ausencia de datos. Mostrar algoritmo y versión
-cuando estén disponibles, e identificar explícitamente resultados experimentales.
-Diseñar para móvil y escritorio, con navegación por teclado y mensajes accesibles.
-La visualización de imágenes o comparaciones entre algoritmos requiere revisar
-necesidad, datos y autorización antes de ampliar API o interfaz.
+cuando estén disponibles, además de las imágenes de las capturas. Actualizar los
+eventos automáticamente cada cinco segundos y refrescar el estado e historial
+cuando cambien los eventos. Diseñar para móvil y escritorio, con navegación por
+teclado y mensajes accesibles.
 
 **Contexto.** [Interfaz](../web/public/index.html),
 [lógica del panel](../web/public/app.js) y
 [API](../api/src/server.js). El productor es de solo lectura y solo debe ver
-fuentes asignadas; el acceso a imágenes crudas está restringido al operador por
-[ADR-0006](adr/0006-autenticacion-autorizacion-y-exposicion.md). No exponer
-archivos por rutas públicas ni debilitar controles para facilitar la interfaz.
+fuentes asignadas; ambos roles pueden visualizar las imágenes con autorización
+por fuente, según [ADR-0011](adr/0011-visualizacion-autorizada-de-imagenes.md).
+No exponer archivos por rutas públicas ni debilitar controles para facilitar
+la interfaz.
 
 **Terminado cuando:** el recorrido acordado funciona para ambos roles, incluidos
 vacío, carga, error y sesión vencida; se prueban permisos cruzados y la vista

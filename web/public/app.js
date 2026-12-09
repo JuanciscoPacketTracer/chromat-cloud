@@ -36,12 +36,28 @@ export function filterEvents(events, status, query) {
     event.event_id.toLowerCase().includes(search));
 }
 
+export function compareEvents(previousEvents, currentEvents) {
+  if (previousEvents === null) return { newCount: 0, resultsChanged: false };
+  const previousById = new Map(previousEvents.map((event) => [event.event_id, event]));
+  return {
+    newCount: currentEvents.filter((event) => !previousById.has(event.event_id)).length,
+    resultsChanged: currentEvents.some((event) => {
+      const previous = previousById.get(event.event_id);
+      return previous && (previous.status !== event.status ||
+        previous.current_result?.run_id !== event.current_result?.run_id);
+    }),
+  };
+}
+
 const statuses = { pending: "Pendiente", processing: "Procesando", failed: "Fallo", completed: "Completado" };
 const stages = { verde: "Verde", maduro: "Maduro", otro: "Otro", uncertain: "Sin determinar" };
 const stageLabel = (stage) => stage == null ? "Sin etapa" : Object.hasOwn(stages, stage) ? stages[stage] : stage;
 
 if (typeof document !== "undefined") {
-  const state = { role: "operator", csrfToken: null, source: null, revision: 0, sources: [], events: null };
+  const state = {
+    role: "operator", csrfToken: null, source: null, revision: 0, sources: [], events: null,
+    pollTimer: null, polling: false,
+  };
   const $ = (selector) => document.querySelector(selector);
   const loginView = $("#login-view");
   const dashboardView = $("#dashboard-view");
@@ -112,9 +128,11 @@ if (typeof document !== "undefined") {
   }
 
   function clearDetails() {
+    stopEventPolling();
     state.events = null;
     $("#event-overview").replaceChildren();
     $("#events-message").textContent = "";
+    setLiveStatus("Esperando eventos", false);
     $("#event-status").value = "all";
     $("#event-search").value = "";
     $("#event-status").disabled = true;
@@ -190,12 +208,12 @@ if (typeof document !== "undefined") {
       const result = readOfficialResult(event.current_result);
       cell.append(element("strong", "result-value", stageLabel(result.classification)));
       const run = event.current_result;
-      const label = run.algorithm === "hsv" ? "HSV experimental"
-        : run.algorithm === "cnn" ? "CNN: simulador" : `Algoritmo: ${run.algorithm || "desconocido"}`;
+      const label = run.algorithm === "hsv" ? "HSV"
+        : run.algorithm === "cnn" ? "CNN" : `Algoritmo: ${run.algorithm || "desconocido"}`;
       cell.append(element("span", "result-detail", `${label} · versión ${run.algorithm_version || "no disponible"}`
         + (run.model_version ? ` · modelo ${run.model_version}` : "")));
       if (event.status !== "completed") {
-        cell.append(element("span", "result-detail", "Resultado oficial anterior; el evento no está completado actualmente."));
+        cell.append(element("span", "result-detail", "Último resultado disponible; el evento sigue en proceso."));
       }
     } catch (error) {
       cell.className = "error";
@@ -204,12 +222,31 @@ if (typeof document !== "undefined") {
     return cell;
   }
 
+  function eventImage(event) {
+    if (!event.image_available || !state.source) return null;
+    const url = `/api/v1/${rolePath()}/sources/${encodeURIComponent(state.source.source_id)}`
+      + `/events/${encodeURIComponent(event.event_id)}/image`;
+    const figure = element("figure", "event-image");
+    const link = element("a");
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener";
+    const image = element("img");
+    image.src = url;
+    image.alt = `Imagen capturada del evento ${event.event_id.slice(0, 8)}`;
+    image.loading = "lazy";
+    image.decoding = "async";
+    link.append(image);
+    figure.append(link, element("figcaption", "", "Imagen de la captura · Abrir original"));
+    return figure;
+  }
+
   function renderOverview(events) {
     const container = $("#event-overview");
     const counts = summarizeEvents(events);
     const stats = element("div", "stats");
     for (const [label, value, note] of [
-      ["Eventos consultados", counts.total, "Máximo 100 de esta fuente"],
+      ["Eventos recientes", counts.total, "En esta fuente"],
       ["Completados", counts.completed, "Procesamiento finalizado"],
       ["En espera", counts.waiting, "Pendientes o procesando"],
       ["Con fallo", counts.failed, "Requieren revisión"],
@@ -219,14 +256,14 @@ if (typeof document !== "undefined") {
       stats.append(stat);
     }
     container.replaceChildren(stats);
-    container.append(element("p", "overview-note", "Resumen de los eventos consultados, no del total histórico. Los filtros de la bitácora no cambian estos conteos."));
+    container.append(element("p", "overview-note", "Conteo de los últimos eventos disponibles."));
     if (!events.length) return;
     const latest = events[0];
     const card = element("section", "card latest-event");
-    card.setAttribute("aria-label", "Último evento consultado y sus mediciones");
+    card.setAttribute("aria-label", "Captura más reciente y sus mediciones");
     const result = element("div");
-    result.append(element("p", "eyebrow", "Último evento consultado"), timestamp(latest.occurred_at),
-      element("p", "result-label", "Resultado oficial"), resultCell(latest), statusBadge(latest.status));
+    result.append(element("p", "eyebrow", "Captura más reciente"), timestamp(latest.occurred_at),
+    element("p", "result-label", "Clasificación"), resultCell(latest), statusBadge(latest.status));
     if (latest.clock_suspect) result.append(element("p", "clock-warning", "Reloj sospechoso: revisa la fecha de captura."));
     const readings = element("div", "measurement-grid");
     for (const [label, value] of [
@@ -237,8 +274,10 @@ if (typeof document !== "undefined") {
       reading.append(element("dt", "", label), element("dd", "", value));
       readings.append(reading);
     }
-    readings.append(element("p", "measurement-caption", "Mediciones de esa captura. No son datos en vivo ni confirman la conexión del sensor."));
+    readings.append(element("p", "measurement-caption", "Mediciones registradas en esta captura."));
     card.append(result, readings);
+    const image = eventImage(latest);
+    if (image) card.append(image);
     container.append(card);
   }
 
@@ -268,7 +307,7 @@ if (typeof document !== "undefined") {
       const body = element("div", "event-body");
       const time = element("div", "event-time");
       time.append(timestamp(event.occurred_at));
-      body.append(time, element("p", "result-label", "Resultado oficial"), resultCell(event));
+      body.append(time, element("p", "result-label", "Clasificación"), resultCell(event));
       if (event.clock_suspect) body.append(element("p", "clock-warning", "Reloj sospechoso"));
       const measurements = element("div", "event-measurements");
       for (const [label, value] of [
@@ -280,6 +319,8 @@ if (typeof document !== "undefined") {
         measurements.append(reading);
       }
       body.append(measurements);
+      const image = eventImage(event);
+      if (image) body.append(image);
       const details = element("details");
       const metadata = element("dl", "event-metadata");
       metadata.append(element("dt", "", "Identificador completo"), element("dd", "", event.event_id));
@@ -321,7 +362,7 @@ if (typeof document !== "undefined") {
       empty(container, "Sin observaciones aceptadas", "El historial se construye con los eventos que cumplen las reglas de agregación.");
       return;
     }
-    table(container, ["Capturado (UTC)", "Evento", "Cultivo", "Clasificación", "Confianza no calibrada", "Consecutividad", "Transición"], history.map((entry) => [
+    table(container, ["Capturado (UTC)", "Evento", "Cultivo", "Clasificación", "Confianza registrada", "Consecutividad", "Transición"], history.map((entry) => [
       timestamp(entry.occurred_at), element("span", "history-id", entry.event_id), entry.crop, stageLabel(entry.classification), entry.confidence,
       `${stageLabel(entry.consecutive_stage)} (${entry.consecutive_count})`,
       entry.transition ? `${stageLabel(entry.transition.fromStage)} → ${stageLabel(entry.transition.toStage)}` : "Sin transición",
@@ -360,6 +401,62 @@ if (typeof document !== "undefined") {
 
   function rolePath() {
     return state.role === "operator" ? "admin" : "producer";
+  }
+
+  function setLiveStatus(message, active = true) {
+    const container = $("#events-live-status");
+    container.classList.toggle("offline", !active);
+    container.querySelector("span:last-child").textContent = message;
+  }
+
+  function stopEventPolling() {
+    if (state.pollTimer !== null) {
+      window.clearInterval(state.pollTimer);
+      state.pollTimer = null;
+    }
+    state.polling = false;
+  }
+
+  async function refreshEvents() {
+    if (!state.source || state.polling) return;
+    const revision = state.revision;
+    const source = state.source;
+    state.polling = true;
+    try {
+      const body = await request(`/api/v1/${rolePath()}/sources/${encodeURIComponent(source.source_id)}/events`);
+      if (revision !== state.revision) return;
+      if (!Array.isArray(body?.events)) throw new Error("La respuesta de eventos no es válida.");
+      const { newCount: newEvents, resultsChanged } = compareEvents(state.events, body.events);
+      renderEvents(body.events);
+      $("#events-message").textContent = "";
+      const time = new Intl.DateTimeFormat("es-MX", { timeStyle: "medium" }).format(new Date());
+      setLiveStatus(newEvents
+        ? `${newEvents} evento${newEvents === 1 ? "" : "s"} nuevo${newEvents === 1 ? "" : "s"} · ${time}`
+        : `Actualizado · ${time}`);
+      if (newEvents || resultsChanged) {
+        await Promise.all(panels.filter((panel) => panel.key !== "events").map(async (panel) => {
+          try {
+            const result = await request(
+              `/api/v1/${rolePath()}/sources/${encodeURIComponent(source.source_id)}/${panel.path}`,
+            );
+            if (revision !== state.revision) return;
+            if (!Array.isArray(result?.[panel.key])) throw new Error("La respuesta no tiene el formato esperado.");
+            panel.render(result[panel.key], panel.container);
+          } catch (error) {
+            if (revision !== state.revision) return;
+            if (error.status === 401) return expireSession();
+            panel.container.replaceChildren(element("p", "error", `No se pudo actualizar esta sección: ${error.message}.`));
+          }
+        }));
+      }
+    } catch (error) {
+      if (revision !== state.revision) return;
+      if (error.status === 401) return expireSession();
+      setLiveStatus("Sin conexión · reintentando", false);
+      $("#events-message").textContent = `No se pudieron actualizar los eventos: ${error.message}.`;
+    } finally {
+      if (revision === state.revision) state.polling = false;
+    }
   }
 
   async function loadSources() {
@@ -430,6 +527,10 @@ if (typeof document !== "undefined") {
         if (revision === state.revision) panel.container.setAttribute("aria-busy", "false");
       }
     }));
+    if (revision === state.revision) {
+      state.pollTimer = window.setInterval(refreshEvents, 5000);
+      setLiveStatus("Actualización automática · cada 5 s");
+    }
   }
 
   async function login(event) {
@@ -486,4 +587,7 @@ if (typeof document !== "undefined") {
   $("#source-search").addEventListener("input", renderSources);
   $("#event-search").addEventListener("input", renderFilteredEvents);
   $("#event-status").addEventListener("change", renderFilteredEvents);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") refreshEvents();
+  });
 }

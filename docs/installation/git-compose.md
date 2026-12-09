@@ -176,9 +176,10 @@ HSV es experimental y CNN es un simulador; esta demostración no valida precisi�
 científica, recomendaciones de cosecha ni hardware.
 
 Abra el panel como operador y pulse **Actualizar fuentes**. El productor no ve
-la fuente hasta que el operador se la asigne explícitamente. No se crean cuentas
-ni contraseñas compartidas, no se muestran imágenes en el panel y la fuente de
-prueba no genera alertas externas.
+la fuente hasta que el operador se la asigne explícitamente. Operadores y
+productores asignados pueden visualizar las imágenes desde el panel. No se crean
+cuentas ni contraseñas compartidas y la fuente de prueba no genera alertas
+externas.
 
 Puede repetir el mismo comando: usa los mismos identificadores de fuente y
 eventos, sin crear otra demo. Conserva su API key y manifiesto privados en

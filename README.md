@@ -117,13 +117,14 @@ cd api
 npm test
 ```
 
-El panel en `/panel/` ofrece consulta de solo lectura: selecciona una fuente
-y actualiza la consulta para ver eventos y estado. El productor solo accede a
-fuentes asignadas. La lista muestra hasta 100 eventos y el historial hasta 100
-observaciones aceptadas; un estado agregado vacío no implica necesariamente que
-no haya eventos. HSV es experimental y CNN es un simulador, no una red entrenada:
-sus resultados no están validados y no son una recomendación de cosecha.
-No se muestran imágenes crudas en el panel.
+El panel en `/panel/` permite consultar fuentes, eventos, imágenes y estado.
+Los eventos se actualizan automáticamente cada cinco segundos; al detectar
+capturas o resultados nuevos también se refrescan el resumen y el historial.
+Operadores y productores pueden visualizar imágenes, pero el productor solo
+puede consultar las fuentes que tiene asignadas. La lista muestra hasta 100
+eventos y el historial hasta 100 observaciones aceptadas. HSV es experimental
+y CNN es un simulador, no una red entrenada; sus resultados no son una
+recomendación de cosecha.
 
 La bitácora usa tarjetas con estado, resultado oficial, versión y trazabilidad;
 permite buscar fuentes y filtrar los eventos consultados por estado o identificador.
@@ -133,8 +134,9 @@ captura, no lecturas en vivo ni evidencia de que el sensor esté conectado.
 El resumen muestra las mediciones del evento de captura más reciente consultado;
 si faltan, indica **Sin medición**, sin sustituirlas por valores anteriores.
 La demo de fotografías no fabrica mediciones. La API de consulta de eventos para
-operador/productor devuelve `temperature_c` y `humidity_rh` como número o `null`,
-con los mismos permisos por fuente y sin acceso adicional a imágenes crudas.
+operador/productor devuelve `temperature_c` y `humidity_rh` como número o `null`.
+La disponibilidad y visualización de cada imagen usan los mismos permisos por
+fuente; no se publican rutas directas al almacenamiento.
 
 Para crear una fuente de prueba y enviar las cinco fotografías incluidas,
 ejecute explícitamente en la VM:
