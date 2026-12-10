@@ -7,7 +7,7 @@ el código y los issues vigentes antes de iniciar cada etapa.
 ## Objetivo y límites
 
 Demostrar el recorrido de una fotografía de fruto: una Fuente de monitoreo
-Raspberry Pi captura y envía la imagen por HTTPS; el servidor la conserva y
+ESP32-CAM capturará y enviará la imagen por HTTPS; el servidor la conserva y
 procesa; el productor consulta el estado y el historial de sus fuentes; y una
 transición elegible puede generar una alerta. La clasificación es apoyo a la
 decisión del productor, no una indicación autónoma de cosecha.
@@ -30,7 +30,7 @@ proporcionadas al cambio. El prototipo no es una instalación productiva validad
 | HSV | [Heurística](../api/src/hsv.js) del color promedio de toda la imagen; las pruebas incluyen colores sintéticos. | Fondo, iluminación y otros factores pueden dominar el promedio. La confianza es heurística, no probabilidad calibrada. Falta validación con frutos reales. |
 | Red neuronal | [Servicio](../inference/server.py) con contrato, versión y hash de modelo. | La clasificación actual se deriva de un hash: **no es una CNN entrenada** y su confianza no es científica. |
 | Alertas | Agregación, alertas y worker Telegram implementados; este último es opcional. | Validar reglas con datos adecuados, experiencia y entrega real independientemente. |
-| Raspberry Pi | Existe el contrato de ingesta; el cliente de captura no está implementado. | Falta integración con cámara, envío, recuperación de conexión y prueba en hardware. |
+| ESP32-CAM | Existe el contrato de ingesta; el firmware no está implementado. | Verificar placa, cámara, BME280 y pines; integrar captura, cola y envío y probar con hardware. |
 
 El worker ejecuta actualmente HSV y el servicio de inferencia en cada trabajo;
 si uno falla, el trabajo no se completa. El algoritmo oficial se configura con
@@ -71,7 +71,7 @@ decisión de alcance es [ADR-0010](adr/0010-desarrollo-y-despliegue-desde-git.md
 | 3 | Clasificación HSV evaluable. | Etiquetas, cultivo, particiones y criterio de evaluación acordados; usar los hallazgos de la etapa 1. |
 | 4 | Integración de red neuronal real. | Artefacto entrenado y contrato de preprocesamiento y clases disponibles; evaluación independiente acordada. |
 | 5 | Alertas comprensibles y verificadas. | Etapas y reglas acordadas; entrega real solo después de disponer de Telegram de prueba. |
-| 6 | Captura y envío Raspberry Pi. | Contrato del servidor y acceso al hardware definidos; prueba final con cámara y red reales. |
+| 6 | Captura y envío ESP32-CAM. | Contrato del servidor y hardware verificado; prueba final con cámara y red reales. |
 | 7 | Demostración integrada. | Etapas necesarias para el escenario acordado terminadas y verificadas. |
 
 Las etapas 2, 3 y el trabajo preparatorio de 4–6 pueden dividirse y avanzar
@@ -83,7 +83,7 @@ de una red real requiere su propio artefacto y datos.
 ## 1. Fotografía real: primera vertical
 
 **Alcance.** Preparar una prueba controlada con una fuente y una fotografía
-JPEG/PNG autorizadas, sin esperar al hardware Raspberry. Enviar por la API
+JPEG/PNG autorizadas, sin esperar al hardware ESP32. Enviar por la API
 existente, observar el procesamiento y consultar el evento desde el panel.
 Registrar qué información se puede ver y qué pasos requieren operación manual.
 Usar fuente de prueba y evitar notificaciones externas durante el ensayo.
@@ -191,29 +191,24 @@ y reemisión con doble; documentar por separado una prueba real autorizada o
 dejarla pendiente. No presentar una alerta experimental como recomendación de
 cosecha validada.
 
-## 6. Módulo Raspberry Pi
+## 6. Módulo ESP32-CAM
 
-**Entradas humanas necesarias.** Modelo de Raspberry Pi, sistema operativo,
-cámara y disponibilidad de sensores de temperatura/humedad, energía y
-conectividad; acordar frecuencia de captura, límites de almacenamiento, política
-cuando se llena y cuándo borrar datos locales. Confirmar primero una fuente y
-credencial de prueba y cómo confiar en la CA de laboratorio.
+**Entradas humanas necesarias.** Fotos y documentación de la placa real, cámara,
+PSRAM y GPIO disponibles simultáneamente para cámara, microSD y BME280; validar
+el sensor y su alimentación. Confirmar fuente y credencial de prueba, CA,
+conectividad, frecuencia de captura y límites de almacenamiento.
 
-**Alcance.** Cliente sencillo y documentado en este repositorio que capture una
-imagen y la envíe por HTTPS. Respetar [ADR-0003](adr/0003-contrato-de-eventos-de-monitoreo.md):
-UUID y fotografía se conservan idénticos entre reintentos, `source_id` procede
-de la credencial y las mediciones son opcionales. Mantener credenciales fuera
-de Git, validar TLS y sincronizar el reloj. Definir recuperación tras reinicio,
-caídas de red, `401`/`403`, `409` y `503`; no borrar un evento ante fallo o
-respuesta ambigua. El límite de cola y su comportamiento requieren decisión
-antes de implementar, no una suposición silenciosa.
+**Alcance.** Implementar el firmware siguiendo la
+[especificación del módulo IoT](modulo-iot-esp32-cam.md), sin cambiar el
+contrato de [ADR-0003](adr/0003-contrato-de-eventos-de-monitoreo.md).
+Ante cola llena se detienen nuevas capturas y se avisa; no se descartan eventos
+sin confirmar. No asumir un mapa de pines ni funcionamiento simultáneo.
 
-**Terminado cuando:** pruebas sin hardware cubren captura simulada, envío,
-idempotencia, reinicio, errores y recuperación sin pérdida silenciosa; una
-prueba en la Pi real captura y entrega una fotografía, comprueba recuperación
-tras pérdida de conectividad y verifica el resultado en el panel. Registrar
-modelo, SO, cámara y condiciones probadas sin publicar credenciales ni fotos
-privadas. Si no hay hardware, cerrar solo la parte simulada e indicar el bloqueo.
+**Terminado cuando:** se hayan ejecutado las pruebas de contrato y recuperación,
+la compilación reproducible y la prueba en la placa real con cámara, sensor,
+microSD y red. Confirmar también persistencia, procesamiento y visualización
+del evento en el panel. Distinguir resultados simulados, de servidor y de
+hardware, y registrar limitaciones sin publicar credenciales ni fotos privadas.
 
 ## 7. Demostración y evidencia
 
@@ -228,10 +223,6 @@ ante pérdida de disco.
 
 ## Seguimiento y primer encargo
 
-Los issues abiertos #20, #23, #24, #25, #36 y #39 están marcados para revisión,
-no como especificaciones listas para ejecutar. Revisar si ya se implementaron,
-si aún corresponden al alcance o si deben dividirse; no reabrir el trabajo
-offline o de recuperación como requisito de estas etapas.
 
 Una vez disponibles una fotografía autorizada y una fuente de prueba, el primer
 encargo para un agente es:

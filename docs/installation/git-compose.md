@@ -157,6 +157,23 @@ navegador. Abra `https://IP_VM/panel/` e inicie sesión como `admin`. No
 introduzca la contraseña si el navegador indica que la conexión no es segura.
 El panel aparece vacío hasta crear una Fuente de monitoreo.
 
+### Crear una fuente real para el módulo ESP32-CAM
+
+Después de actualizar el repositorio y con Compose y MariaDB en ejecución,
+ejecute en la VM:
+
+```bash
+docker compose run --rm --no-deps api npm run create-source -- \
+  --name "ESP32-CAM Huerta-hogar" \
+  --crop "mandarina criolla"
+```
+
+El comando crea una fuente real (`is_test: false`) y muestra su API key una
+sola vez como JSON. Copie únicamente `api_key` en el `secrets.h` local del
+firmware; no la pegue en el chat ni la guarde en Git. La base de datos conserva
+el hash de la clave, así que si pierde el valor deberá rotar la clave desde el
+endpoint administrativo en vez de intentar recuperarla.
+
 ### Preparar una demostración con las cinco fotografías
 
 Ejecute explícitamente este comando **dentro de cada VM Ubuntu**, después de
