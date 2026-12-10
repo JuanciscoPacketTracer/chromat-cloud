@@ -3,6 +3,11 @@
 - **Estado:** Aceptada
 - **Fecha:** 2026-11-26
 
+> Actualización de alcance: se selecciona ESP32-CAM para el futuro módulo IoT
+> en lugar de Raspberry Pi. El contrato de ingesta y las decisiones de
+> despliegue de este ADR se mantienen; el hardware y el firmware siguen sin
+> validar. Véase la [especificación del módulo](../modulo-iot-esp32-cam.md).
+
 CHROMAT prioriza clasificación de imágenes, panel web y captura desde Raspberry
 Pi. Se desarrolla en Fedora y se clona o actualiza desde Git en un servidor
 Ubuntu amd64 con Docker Compose; las imágenes se construyen en cada host.

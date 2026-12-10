@@ -10,7 +10,7 @@ Este repositorio contiene la parte de servidor del proyecto de investigación **
 
 Los pequeños productores de Sinaloa suelen decidir cuándo cosechar solo por inspección visual, un método subjetivo que no deja registro. Este proyecto propone una solución de bajo costo:
 
-1. Una **Raspberry Pi con cámara** toma fotografías de los frutos en la huerta (mango y otros cultivos, como calabacita).
+1. Una **ESP32-CAM** toma fotografías de los frutos en la huerta (mango y otros cultivos, como calabacita); el módulo ambiental DHT11 está en validación.
 2. Las imágenes se envían por la red al **servidor**, que las almacena y las clasifica por etapa de maduración.
 3. El productor consulta el estado de sus frutos y su historial en un **panel web** (más adelante, también en una app móvil) y recibe **alertas** cuando llegan a la etapa de cosecha.
 
@@ -19,8 +19,10 @@ La herramienta complementa la experiencia del productor; no la sustituye.
 ## 2. Alcance de este repositorio
 
 Prioridades actuales: **clasificación de imágenes, panel web y captura/envío
-desde Raspberry Pi**. La API, la base de datos y los workers ya implementados
-dan soporte a ese flujo. El cliente de captura Raspberry Pi todavía está pendiente.
+desde ESP32-CAM**. La API, la base de datos y los workers ya implementados
+dan soporte a ese flujo. Hay un prototipo de firmware de captura/envío inmediato;
+la integración con el servidor real aún debe validarse. El contrato de ingesta
+sigue siendo compatible con otras fuentes.
 
 El entrenamiento de la red neuronal se realiza en otro entorno, por ejemplo
 Google Colab; aquí debe integrarse su inferencia real, aún pendiente. La encuesta
@@ -35,9 +37,9 @@ Telegram se conserva como opción, no como dependencia del flujo principal.
 ```
  Huerta                                  Fedora / Ubuntu (Docker Compose)
 ┌───────────────┐   imágenes + datos   ┌───────────────────────────────────────────┐
-│ Raspberry Pi  │ ───── HTTPS:443 ───► │  Nginx (443)                              │
-│ + cámara      │                      │    ├─► Panel web                          │
-│ (pendiente)   │                      │    └─► API Node.js  ──► Inferencia Python │
+│ ESP32-CAM     │ ───── HTTPS:443 ───► │  Nginx (443)                              │
+│ captura JPEG │                      │    ├─► Panel web                          │
+│ sin cola local│                      │    └─► API Node.js  ──► Inferencia Python │
 └───────────────┘                      │              │                            │
                                        │              └──► MariaDB                 │
 Productor ──── navegador ────────────► │  Telegram (opcional)                       │
@@ -59,8 +61,8 @@ Productor ──── navegador ────────────► │  Te
 
 ## 4. Flujo de datos
 
-1. La Raspberry Pi captura una imagen y lee temperatura y humedad.
-2. Envía la imagen y los datos a `POST /api/v1/events`.
+1. El prototipo ESP32-CAM captura una imagen y la envía inmediatamente por HTTPS
+   a `POST /api/v1/events`; no usa microSD ni conserva/reintenta capturas fallidas.
 3. La API guarda el Evento de monitoreo, el Dato crudo y un único job antes de responder `202`.
 4. El worker procesa el job, conserva ejecuciones versionadas y actualiza el Dato derivado oficial.
 5. El estado agregado genera una alerta deduplicada al entrar en `maduro`;
@@ -99,14 +101,21 @@ sin backups no protege datos irremplazables frente a pérdida del disco.
 | Ingesta, persistencia, jobs y autenticación | Implementados; comprobar el flujo completo en cada instalación. |
 | HSV | Heurística sobre el color promedio de la imagen; falta validación con fotografías reales. |
 | CNN | Simulador determinista basado en un hash, no una red entrenada ni una medida científica de confianza. |
-| Panel web | Consulta de fuentes, eventos, estado e historial; falta mejorar y validar la experiencia con usuarios. |
-| Raspberry Pi | Captura y envío pendientes de implementar y probar con hardware. |
+| Panel web | Consulta de fuentes, resultado oficial, estado e historial para operador y productor; falta validar la experiencia con usuarios. |
+| ESP32-CAM | Prototipo de envío HTTPS inmediato con lectura DHT11 en GPIO 21; falta validar las mediciones con el hardware y servidor reales. No hay cola offline. |
 | Telegram | Worker opcional; envío real requiere validación independiente. |
-| Git + Compose en Ubuntu | Flujo vigente; falta demostrar instalación y actualización en la VM objetivo. |
+| Git + Compose en Ubuntu | Instalación, reinicio y actualización comprobados en una VM de laboratorio; no equivalen a validación productiva. |
 
-El siguiente objetivo es demostrar una fotografía real desde Raspberry Pi,
-su clasificación y su consulta en el panel. Después se medirá el desempeño
+El siguiente objetivo es validar el envío de una fotografía real desde ESP32-CAM,
+su clasificación y su consulta en el panel. El prototipo y sus límites están en
+la [especificación del módulo IoT](docs/modulo-iot-esp32-cam.md). Después se medirá el desempeño
 del modelo real. El entrenamiento no se sustituye con pruebas del simulador.
+El [plan de desarrollo funcional](docs/plan-desarrollo.md) detalla las etapas,
+sus dependencias y los criterios para validar cada módulo.
+
+Para instalar CHROMAT en Ubuntu Server, crear una fuente y configurar el envío
+desde una ESP32-CAM en la red local, siga la
+[guía de laptop Ubuntu + ESP32-CAM](docs/installation/ubuntu-laptop-esp32-cam.md).
 
 Las pruebas unitarias de la API se ejecutan desde `api/`:
 
@@ -114,6 +123,41 @@ Las pruebas unitarias de la API se ejecutan desde `api/`:
 cd api
 npm test
 ```
+
+El panel en `/panel/` permite consultar fuentes, eventos, imágenes y estado.
+Los eventos se actualizan automáticamente cada cinco segundos; al detectar
+capturas o resultados nuevos también se refrescan el resumen y el historial.
+Operadores y productores pueden visualizar imágenes, pero el productor solo
+puede consultar las fuentes que tiene asignadas. La lista muestra hasta 100
+eventos y el historial hasta 100 observaciones aceptadas. HSV es experimental
+y CNN es un simulador, no una red entrenada; sus resultados no son una
+recomendación de cosecha.
+
+La bitácora usa tarjetas con estado, resultado oficial, versión y trazabilidad;
+permite buscar fuentes y filtrar los eventos consultados por estado o identificador.
+El resumen cuenta únicamente esos eventos (máximo 100), no el total histórico.
+Temperatura (`°C`) y humedad relativa (`% HR`) son mediciones opcionales de cada
+captura, no lecturas en vivo ni evidencia de que el sensor esté conectado.
+El resumen muestra las mediciones del evento de captura más reciente consultado;
+si faltan, indica **Sin medición**, sin sustituirlas por valores anteriores.
+La demo de fotografías no fabrica mediciones. La API de consulta de eventos para
+operador/productor devuelve `temperature_c` y `humidity_rh` como número o `null`.
+La disponibilidad y visualización de cada imagen usan los mismos permisos por
+fuente; no se publican rutas directas al almacenamiento.
+
+Para crear una fuente de prueba y enviar las cinco fotografías incluidas,
+ejecute explícitamente en la VM:
+
+```bash
+python3 scripts/demo-photographs.py --url https://IP_VM --username admin
+```
+
+Consulte la [guía de demostración](docs/installation/git-compose.md#preparar-una-demostración-con-las-cinco-fotografías):
+el comando conserva los identificadores al repetirse y no se ejecuta al actualizar.
+
+La [especificación del módulo IoT](docs/modulo-iot-esp32-cam.md) describe el
+hardware propuesto, el contrato de ingesta y los requisitos de firmware y
+validación. No constituye evidencia de que la placa haya sido probada.
 
 El harness aislado crea y elimina sus propios servicios y datos de prueba.
 Requiere Docker, acceso a imágenes y capacidad para construir:

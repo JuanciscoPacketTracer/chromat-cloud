@@ -157,6 +157,63 @@ navegador. Abra `https://IP_VM/panel/` e inicie sesión como `admin`. No
 introduzca la contraseña si el navegador indica que la conexión no es segura.
 El panel aparece vacío hasta crear una Fuente de monitoreo.
 
+### Crear una fuente real para el módulo ESP32-CAM
+
+Después de actualizar el repositorio y con Compose y MariaDB en ejecución,
+ejecute en la VM:
+
+```bash
+docker compose run --rm --no-deps api npm run create-source -- \
+  --name "ESP32-CAM Huerta-hogar" \
+  --crop "mandarina criolla"
+```
+
+El comando crea una fuente real (`is_test: false`) y muestra su API key una
+sola vez como JSON. Copie únicamente `api_key` en el `secrets.h` local del
+firmware; no la pegue en el chat ni la guarde en Git. La base de datos conserva
+el hash de la clave, así que si pierde el valor deberá rotar la clave desde el
+endpoint administrativo en vez de intentar recuperarla.
+
+### Preparar una demostración con las cinco fotografías
+
+Ejecute explícitamente este comando **dentro de cada VM Ubuntu**, después de
+actualizar el repositorio. Requiere Python 3, incluido en Ubuntu Server; no
+instala paquetes Python. Sustituya `IP_VM` por la IP de esa VM:
+
+```bash
+python3 scripts/demo-photographs.py --url https://IP_VM --username admin
+```
+
+Solicita la contraseña del operador sin mostrarla. Crea una Fuente de prueba
+y envía las cinco fotografías de `pruebas/fotografias/` por la API existente,
+espera el procesamiento y muestra el resultado oficial. `mango` es una etiqueta
+de demostración, no una identificación verificada de las fotografías. `day-1`
+y `day-3` son duplicadas exactas, pero se conservan como eventos diferentes.
+HSV es experimental y CNN es un simulador; esta demostración no valida precisión
+científica, recomendaciones de cosecha ni hardware.
+
+Abra el panel como operador y pulse **Actualizar fuentes**. El productor no ve
+la fuente hasta que el operador se la asigne explícitamente. Operadores y
+productores asignados pueden visualizar las imágenes desde el panel. No se crean
+cuentas ni contraseñas compartidas y la fuente de prueba no genera alertas
+externas.
+
+Puede repetir el mismo comando: usa los mismos identificadores de fuente y
+eventos, sin crear otra demo. Conserva su API key y manifiesto privados en
+`secrets/demo-photographs/`, excluidos de Git. No comparta ni borre ese directorio:
+sin él no puede recuperarse la identidad de la prueba. Cada checkout mantiene
+su propio manifiesto; no ejecute la demo desde varios checkouts para la misma
+instalación. Cambiar la URL o las fotografías requiere revisión del operador;
+el comando se detiene para evitar enviar credenciales a otro servidor o cambiar
+un evento existente.
+
+Si recibe HTTP 500, se detiene sin reintentar automáticamente. Conserve la hora
+y el identificador de evento, revise el fallo y repita el comando para continuar
+con los mismos identificadores. Un evento en estado `failed` no se reprocesa al
+reenviarlo. El posible HTTP 500 observado en un reintento inmediato de `day-2`
+sigue siendo un hallazgo de ingesta pendiente, sin causa confirmada.
+Este comando no se ejecuta automáticamente al instalar o actualizar la VM.
+
 ## 7. Actualizar el servidor
 
 Después de publicar los cambios en la misma rama, en la VM:
@@ -173,6 +230,43 @@ para Docker. Las migraciones se ejecutan al arrancar; no hay rollback automátic
 Compare `.env.example` con su `.env` si se añaden variables nuevas.
 
 ## 8. Si algo falla
+
+### Python rechaza la CA de laboratorio
+
+Si la demo muestra `CA cert does not include key usage extension`, el certificado
+de CA fue generado sin las extensiones que exige la validación estricta de
+Python reciente. No use `-k`, contextos SSL sin verificación ni desactive
+`VERIFY_X509_STRICT`. Actualizar el código no modifica los certificados
+existentes.
+
+Después de actualizar, compruebe el certificado en uso:
+
+```bash
+openssl verify -x509_strict -purpose sslserver \
+  -CAfile certs/dev/ca.crt certs/dev/server.crt
+```
+
+Para reemplazar **explícitamente los certificados de laboratorio**, conserve los
+anteriores y genere los nuevos, sustituyendo `IP_VM` por la IP actual de la VM.
+Ejecute cada línea por separado y deténgase si falla:
+
+```bash
+mv certs/dev "certs/dev-anterior-$(date +%Y%m%d-%H%M%S)"
+CHROMAT_VM_IP=IP_VM bash scripts/dev-tls.sh
+openssl verify -x509_strict -purpose sslserver -verify_ip IP_VM \
+  -CAfile certs/dev/ca.crt certs/dev/server.crt
+sudo docker compose up -d --force-recreate --no-deps nginx
+curl --fail --cacert certs/dev/ca.crt https://IP_VM/health/ready
+```
+
+Esto cambia la CA: vuelva a distribuir **solo `ca.crt`** e importarla en los
+navegadores autorizados según la sección 6. No copie `ca.key` a otros clientes.
+Los certificados anteriores contienen claves privadas: manténgalos fuera de
+Git y no comparta su directorio. Este procedimiento presupone las rutas
+`certs/dev/` de esta guía; no lo aplique a certificados productivos ni a rutas
+personalizadas sin revisar antes los montajes.
+
+### Diagnóstico general
 
 ```bash
 cd ~/chromat-cloud

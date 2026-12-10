@@ -1,11 +1,11 @@
 # CHROMAT Server
 
-Lenguaje compartido para el servidor que recibe datos de monitoreo desde módulos Raspberry, los conserva y ejecuta análisis sobre ellos.
+Lenguaje compartido para el servidor que recibe datos de monitoreo, los conserva y ejecuta análisis sobre ellos.
 
 ## Fuentes y datos
 
 **Fuente de monitoreo**:
-Un módulo Raspberry autenticado que envía datos de monitoreo a CHROMAT Server.
+Origen autenticado que envía datos de monitoreo a CHROMAT Server.
 _Evitar_: dispositivo, cliente, sensor, agente (cuando se refiera a la identidad del origen).
 
 **Evento de monitoreo**:

@@ -86,9 +86,11 @@ async function listSourceEvents(response, sourceId) {
   const [rows] = await pool.query(
     `SELECT e.event_id, e.occurred_at, e.received_at, e.processed_at,
             e.clock_suspect, e.status, e.crop, e.derived_data,
+            e.temperature_c, e.humidity_rh, rf.storage_path,
             ar.run_id, ar.algorithm, ar.algorithm_version, ar.model_version,
             ar.model_sha256, ar.started_at, ar.completed_at, ar.result
        FROM monitoring_events e
+       LEFT JOIN raw_files rf ON rf.source_id = e.source_id AND rf.event_id = e.event_id
        LEFT JOIN analysis_runs ar ON ar.run_id = e.current_result_run_id
       WHERE e.source_id = ?
       ORDER BY e.occurred_at DESC
@@ -104,6 +106,9 @@ async function listSourceEvents(response, sourceId) {
       clock_suspect: Boolean(event.clock_suspect),
       status: event.status,
       crop: event.crop,
+      temperature_c: event.temperature_c == null ? null : Number(event.temperature_c),
+      humidity_rh: event.humidity_rh == null ? null : Number(event.humidity_rh),
+      image_available: Boolean(event.storage_path),
       current_result: event.run_id
         ? {
             run_id: Number(event.run_id),
@@ -536,6 +541,64 @@ async function adminDownloadRaw(request, response, sourceId, eventId) {
   stream.on("error", () => {
     if (!response.headersSent) {
       errorResponse(response, 404, "not_found", "Raw data not found");
+    } else {
+      response.destroy();
+    }
+  });
+  stream.pipe(response);
+}
+
+async function serveEventImage(request, response, sourceId, eventId, actor) {
+  const [rows] = await pool.query(
+    `SELECT storage_path, media_type, byte_size
+       FROM raw_files
+      WHERE source_id = ? AND event_id = ? AND storage_path IS NOT NULL
+      LIMIT 1`,
+    [sourceId, eventId],
+  );
+  const auditMetadata = {
+    role: actor.role,
+    producer_id: actor.producer_id ?? null,
+    source_id: sourceId,
+    event_id: eventId,
+  };
+  if (rows.length === 0) {
+    await audit("raw_image_access_denied", request, actor.operator_id ?? null, auditMetadata);
+    errorResponse(response, 404, "not_found", "Event image not found");
+    return;
+  }
+
+  const rawPath = path.resolve(rawRoot, rows[0].storage_path);
+  const rawRootPath = `${path.resolve(rawRoot)}${path.sep}`;
+  if (!rawPath.startsWith(rawRootPath)) {
+    await audit("raw_image_access_denied", request, actor.operator_id ?? null, {
+      ...auditMetadata,
+      reason: "invalid_storage_path",
+    });
+    errorResponse(response, 500, "internal_error", "Invalid event image path");
+    return;
+  }
+
+  try {
+    await fsp.access(rawPath, fs.constants.R_OK);
+  } catch {
+    await audit("raw_image_missing", request, actor.operator_id ?? null, auditMetadata);
+    errorResponse(response, 404, "not_found", "Event image not found");
+    return;
+  }
+
+  await audit("raw_image_view_started", request, actor.operator_id ?? null, auditMetadata);
+  response.writeHead(200, {
+    "content-type": rows[0].media_type,
+    "content-length": rows[0].byte_size,
+    "content-disposition": `inline; filename="${eventId}"`,
+    "cache-control": "private, no-store",
+    "x-content-type-options": "nosniff",
+  });
+  const stream = fs.createReadStream(rawPath);
+  stream.on("error", () => {
+    if (!response.headersSent) {
+      errorResponse(response, 404, "not_found", "Event image not found");
     } else {
       response.destroy();
     }
@@ -1620,6 +1683,26 @@ const server = http.createServer(async (request, response) => {
       await adminMetrics(request, response);
       return;
     }
+    const adminImageMatch = parsedUrl.pathname.match(
+      /^\/api\/v1\/admin\/sources\/([0-9a-f-]{36})\/events\/([0-9a-f-]{36})\/image$/i,
+    );
+    if (
+      request.method === "GET" &&
+      adminImageMatch &&
+      isUuidV4(adminImageMatch[1]) &&
+      isUuidV4(adminImageMatch[2])
+    ) {
+      const session = await authenticateAdmin(request, response);
+      if (!session) return;
+      await serveEventImage(
+        request,
+        response,
+        adminImageMatch[1].toLowerCase(),
+        adminImageMatch[2].toLowerCase(),
+        { ...session, role: "operator" },
+      );
+      return;
+    }
     if (
       request.method === "POST" &&
       parsedUrl.pathname === "/api/v1/admin/capacity/resume"
@@ -1775,6 +1858,42 @@ const server = http.createServer(async (request, response) => {
     }
     if (request.method === "GET" && parsedUrl.pathname === "/api/v1/producer/sources") {
       await producerSources(request, response);
+      return;
+    }
+    const producerImageMatch = parsedUrl.pathname.match(
+      /^\/api\/v1\/producer\/sources\/([0-9a-f-]{36})\/events\/([0-9a-f-]{36})\/image$/i,
+    );
+    if (
+      request.method === "GET" &&
+      producerImageMatch &&
+      isUuidV4(producerImageMatch[1]) &&
+      isUuidV4(producerImageMatch[2])
+    ) {
+      const session = await authenticateProducer(request, response);
+      if (!session) return;
+      const sourceId = producerImageMatch[1].toLowerCase();
+      const [assignment] = await pool.query(
+        `SELECT 1 FROM producer_source_assignments
+          WHERE producer_id = ? AND source_id = ? AND permission = 'read'`,
+        [session.producer_id, sourceId],
+      );
+      if (assignment.length !== 1) {
+        await audit("producer_access_denied", request, null, {
+          producer_id: session.producer_id,
+          source_id: sourceId,
+          event_id: producerImageMatch[2].toLowerCase(),
+          resource: "event_image",
+        });
+        errorResponse(response, 404, "not_found", "Event image not found");
+        return;
+      }
+      await serveEventImage(
+        request,
+        response,
+        sourceId,
+        producerImageMatch[2].toLowerCase(),
+        { ...session, role: "producer" },
+      );
       return;
     }
     const producerSourceStateMatch = parsedUrl.pathname.match(
