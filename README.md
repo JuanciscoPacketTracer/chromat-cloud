@@ -46,7 +46,7 @@ Productor ──── navegador ────────────► │  Te
 
 | Servicio | Tecnología | Función | Expuesto fuera de la VM |
 |---|---|---|---|
-| `nginx` | Nginx | TLS, panel y proxy `/api` | Sí, solo 443 |
+| `nginx` | Nginx | TLS, panel web con activos locales y proxy `/api` | Sí, solo 443 |
 | `api` | Node.js 26 | Ingesta, autenticación, panel y administración | No |
 | `worker` | Node.js 26 | Jobs, inferencia, agregación y alertas | No |
 | `telegram-worker` | Node.js 26 | Entrega Telegram, perfil opcional `telegram` | No |
@@ -57,6 +57,10 @@ Productor ──── navegador ────────────► │  Te
 
 **Decisión de diseño:** la API recibe `POST /api/v1/events` como multipart JSON más JPEG/PNG. La identidad de la fuente se deriva de su API key.
 
+**Decisión de panel:** Tailwind CSS compilado, JavaScript propio, jQuery 3.7.1 y
+ApexCharts 8.10.0 se sirven localmente por Nginx, sin CDN ni fuentes externas;
+el panel funciona sin Internet. La API sigue siendo Node.js.
+
 ## 4. Flujo de datos
 
 1. La Raspberry Pi captura una imagen y lee temperatura y humedad.
@@ -65,7 +69,11 @@ Productor ──── navegador ────────────► │  Te
 4. El worker procesa el job, conserva ejecuciones versionadas y actualiza el Dato derivado oficial.
 5. El estado agregado genera una alerta deduplicada al entrar en `maduro`;
    si se activa Telegram, su worker la entrega con leases y reintentos.
-6. El productor consulta únicamente sus fuentes desde el panel de solo lectura.
+6. El panel muestra la captura más reciente, la bitácora de imágenes, KPIs,
+   series, alertas e insights de apoyo a la decisión por fuente.
+7. El operador puede eliminar capturas basura de forma auditada; el productor
+   consulta únicamente sus fuentes desde el panel de solo lectura y ve sus
+   capturas en línea.
 
 ## 5. Desarrollo y despliegue desde Git
 
@@ -99,7 +107,7 @@ sin backups no protege datos irremplazables frente a pérdida del disco.
 | Ingesta, persistencia, jobs y autenticación | Implementados; comprobar el flujo completo en cada instalación. |
 | HSV | Heurística sobre el color promedio de la imagen; falta validación con fotografías reales. |
 | CNN | Simulador determinista basado en un hash, no una red entrenada ni una medida científica de confianza. |
-| Panel web | Consulta de fuentes, eventos, estado e historial; falta mejorar y validar la experiencia con usuarios. |
+| Panel web | Resumen general con KPIs, gráficas, filtros por rango/estado/clasificación, modo en vivo, captura más reciente, bitácora de imágenes y eliminación auditada de capturas basura para operadores; el productor es de solo lectura, pero ve las capturas de sus fuentes. Prototipo; falta validación con usuarios. |
 | Raspberry Pi | Captura y envío pendientes de implementar y probar con hardware. |
 | Telegram | Worker opcional; envío real requiere validación independiente. |
 | Git + Compose en Ubuntu | Flujo vigente; falta demostrar instalación y actualización en la VM objetivo. |
@@ -107,6 +115,30 @@ sin backups no protege datos irremplazables frente a pérdida del disco.
 El siguiente objetivo es demostrar una fotografía real desde Raspberry Pi,
 su clasificación y su consulta en el panel. Después se medirá el desempeño
 del modelo real. El entrenamiento no se sustituye con pruebas del simulador.
+
+### Panel web y endpoints
+
+El panel consume endpoints JSON del mismo origen. El contrato completo, con
+parámetros y formas de respuesta, está en
+[docs/panel/api-contract.md](docs/panel/api-contract.md); los activos locales y
+su reconstrucción están en [docs/panel/offline-assets.md](docs/panel/offline-assets.md).
+
+- `GET /api/v1/{admin|producer}/overview`: resumen y KPIs por fuente.
+- `GET /api/v1/{admin|producer}/sources/:sourceId/analytics`: series,
+  maduración, alertas e insights.
+- `GET /api/v1/{admin|producer}/sources/:sourceId/events`: listado filtrable
+  por `from`, `to`, `status`, `classification`, `limit` y `offset`, con
+  `image_url` de la captura.
+- `GET /api/v1/{admin|producer}/sources/:sourceId/events/:eventId/image`: vista
+  previa en línea; el productor solo ve fuentes asignadas y la descarga cruda
+  sigue siendo exclusiva del operador.
+- `DELETE /api/v1/admin/sources/:sourceId/events/:eventId` y
+  `POST /api/v1/admin/sources/:sourceId/events/bulk-delete`: eliminación
+  auditada de capturas basura; requieren `x-csrf-token`.
+
+Los umbrales de decisión se configuran con `PANEL_TEMP_MIN_C` (18),
+`PANEL_TEMP_MAX_C` (32), `PANEL_HUMIDITY_MIN_RH` (40) y
+`PANEL_HUMIDITY_MAX_RH` (85).
 
 Las pruebas unitarias de la API se ejecutan desde `api/`:
 

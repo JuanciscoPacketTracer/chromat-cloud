@@ -1,60 +1,667 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" class="dark">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>CHROMAT Server</title>
-    <link rel="stylesheet" href="/panel/styles.css">
+    <meta name="theme-color" content="#020617">
+    <meta name="description" content="CHROMAT · Panel de monitoreo agrícola. Estado de las Fuentes de monitoreo, Eventos, analítica y alertas.">
+    <title>CHROMAT · Panel de monitoreo</title>
+    <link rel="icon" type="image/svg+xml" href="assets/img/logo.svg">
+    <link rel="stylesheet" href="assets/js/apexcharts.css">
+    <link rel="stylesheet" href="assets/css/app.css">
+    <script defer src="assets/js/jquery.min.js"></script>
+    <script defer src="assets/js/apexcharts.min.js"></script>
+    <script defer src="assets/js/api.js"></script>
+    <script defer src="assets/js/charts.js"></script>
+    <script defer src="assets/js/dashboard.js"></script>
   </head>
-  <body>
-    <main class="shell">
-      <header>
-        <p class="eyebrow">CHROMAT Server</p>
-        <h1>Panel de monitoreo</h1>
-        <p class="muted">Consulta el estado de tus Fuentes de monitoreo y Eventos de monitoreo.</p>
+  <body class="min-h-screen overflow-x-hidden bg-white text-slate-800 antialiased selection:bg-emerald-500/30 selection:text-slate-900">
+    <noscript>
+      <div class="mx-auto mt-10 max-w-lg rounded-2xl border border-orange-500/40 bg-orange-500/10 p-5 text-sm text-orange-800">
+        Este panel necesita JavaScript habilitado para mostrar el estado de las Fuentes de monitoreo.
+      </div>
+    </noscript>
+
+    <!-- Fondo decorativo -->
+    <div class="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+      <div class="absolute -right-40 -top-60 h-[520px] w-[520px] rounded-full bg-emerald-500/5 blur-3xl"></div>
+      <div class="absolute -left-40 top-1/3 h-96 w-96 rounded-full bg-orange-500/5 blur-3xl"></div>
+      <div class="absolute bottom-0 right-1/3 h-80 w-80 rounded-full bg-emerald-500/5 blur-3xl"></div>
+      <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.05),transparent_55%)]"></div>
+    </div>
+
+    <!-- ===================== Vista de acceso ===================== -->
+    <section id="view-login" class="relative z-10 flex min-h-screen items-center justify-center px-3 py-8 sm:px-6">
+      <div class="w-full max-w-md fade-in-up">
+        <div class="mb-6 flex items-center justify-center gap-3">
+          <img src="assets/img/logo.svg" alt="CHROMAT" class="h-12 w-12 drop-shadow-[0_0_18px_rgba(52,211,153,0.35)]">
+          <div>
+            <p class="text-2xl font-black leading-none tracking-tight text-slate-900">CHROMAT</p>
+            <p class="mt-1 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-600/80">Monitoreo agrícola</p>
+          </div>
+        </div>
+
+        <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl shadow-emerald-900/10 backdrop-blur-xl">
+          <div class="h-1 w-full bg-linear-to-r from-emerald-400 via-orange-400 to-emerald-400" aria-hidden="true"></div>
+          <div class="p-6 sm:p-8">
+            <h1 class="text-xl font-bold text-slate-900">Panel de monitoreo</h1>
+            <p class="mt-1 text-sm text-slate-500">Consulta el estado de tus Fuentes de monitoreo y Eventos de monitoreo.</p>
+
+            <div class="mt-6 grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-100/80 p-1" role="tablist" aria-label="Tipo de acceso">
+              <button type="button" id="login-tab-operator" data-role="operator" role="tab" aria-selected="true" aria-controls="login-form" class="login-tab rounded-lg px-3 py-2 text-sm font-semibold transition-colors duration-200">Operador</button>
+              <button type="button" id="login-tab-producer" data-role="producer" role="tab" aria-selected="false" aria-controls="login-form" class="login-tab rounded-lg px-3 py-2 text-sm font-semibold transition-colors duration-200">Productor</button>
+            </div>
+
+            <form id="login-form" class="mt-5 space-y-4" novalidate>
+              <div>
+                <label for="login-username" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-slate-500">Usuario</label>
+                <div class="relative">
+                  <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM12 14a7 7 0 0 0-7 7h14a7 7 0 0 0-7-7Z"/>
+                  </svg>
+                  <input id="login-username" name="username" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" required
+                    class="w-full rounded-xl border border-slate-300 bg-slate-100/80 py-2.5 pl-10 pr-3 text-sm text-slate-900 placeholder-slate-400 outline-none transition-colors duration-200 hover:border-slate-300 focus:border-emerald-400/70 focus:ring-2 focus:ring-emerald-400/30"
+                    placeholder="admin">
+                </div>
+              </div>
+              <div>
+                <label for="login-password" class="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-slate-500">Contraseña</label>
+                <div class="relative">
+                  <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2Zm10-10V7a4 4 0 0 0-8 0v4"/>
+                  </svg>
+                  <input id="login-password" name="password" type="password" autocomplete="current-password" required
+                    class="w-full rounded-xl border border-slate-300 bg-slate-100/80 py-2.5 pl-10 pr-11 text-sm text-slate-900 placeholder-slate-400 outline-none transition-colors duration-200 hover:border-slate-300 focus:border-emerald-400/70 focus:ring-2 focus:ring-emerald-400/30"
+                    placeholder="••••••••">
+                  <button type="button" id="login-toggle-password" aria-label="Mostrar contraseña" aria-pressed="false"
+                    class="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-500 transition-colors duration-200 hover:bg-slate-100 hover:text-slate-800">
+                    <svg id="login-eye-open" class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.964-7.178Z"/>
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/>
+                    </svg>
+                    <svg id="login-eye-off" class="hidden h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12c1.292 4.338 5.31 7.5 10.066 7.5.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.106-3.106-3.587-3.587m-3.884-3.884-3.65-3.65"/>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <p id="login-error" role="alert" hidden class="flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2.5 text-xs text-rose-800"></p>
+
+              <button id="login-submit" type="submit"
+                class="group flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-bold text-emerald-950 shadow-lg shadow-emerald-500/20 transition-all duration-200 hover:bg-emerald-400 hover:shadow-emerald-400/25 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60">
+                <svg id="login-spinner" class="hidden h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4Z"></path>
+                </svg>
+                <span id="login-submit-label">Iniciar sesión</span>
+              </button>
+            </form>
+
+            <p class="mt-5 text-center text-[11px] text-slate-500">
+              Acceso restringido · <span id="login-role-note" class="font-semibold text-slate-500">Operador</span>
+            </p>
+          </div>
+        </div>
+
+        <p class="mt-4 text-center text-[11px] leading-relaxed text-slate-400">CHROMAT Server · Red local · Sin conexión a internet</p>
+      </div>
+    </section>
+
+    <!-- ===================== Aplicación autenticada ===================== -->
+    <div id="app-shell" hidden class="relative z-10 flex min-h-screen flex-col">
+      <header class="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur-xl">
+        <div class="mx-auto flex h-16 w-full max-w-[1600px] items-center justify-between gap-1.5 px-3 sm:gap-2 sm:px-5 lg:px-8">
+          <div class="flex min-w-0 items-center gap-1.5 sm:gap-3">
+            <button type="button" id="nav-home" class="flex shrink-0 items-center gap-2.5 rounded-xl p-1 transition-opacity duration-200 hover:opacity-90" title="Ir al resumen de Fuentes">
+              <img src="assets/img/logo.svg" alt="" class="h-9 w-9 drop-shadow-[0_0_12px_rgba(52,211,153,0.25)]">
+              <span class="hidden text-left sm:block">
+                <span class="block text-base font-black leading-none tracking-tight text-slate-900">CHROMAT</span>
+                <span class="mt-0.5 block text-[9px] font-bold uppercase tracking-[0.2em] text-emerald-600/70">Monitoreo agrícola</span>
+              </span>
+            </button>
+
+            <div id="nav-source-context" hidden class="flex min-w-0 items-center gap-1.5 border-l border-slate-200 pl-2 sm:gap-2 sm:pl-3">
+              <button type="button" id="nav-back" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs font-semibold text-slate-600 transition-colors duration-200 hover:border-emerald-500/40 hover:text-slate-900" title="Volver al resumen de Fuentes" aria-label="Volver al resumen de Fuentes">
+                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7 7-7m-7 7h18"/>
+                </svg>
+                <span class="hidden lg:inline">Fuentes</span>
+              </button>
+              <label for="nav-source-select" class="sr-only">Fuente de monitoreo</label>
+              <select id="nav-source-select" class="max-w-[7rem] rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs font-semibold text-slate-800 outline-none transition-colors duration-200 hover:border-slate-300 focus:border-emerald-400/70 focus:ring-2 focus:ring-emerald-400/30 sm:max-w-[14rem]"></select>
+            </div>
+          </div>
+
+          <div class="flex shrink-0 items-center gap-1 sm:gap-2">
+            <div id="live-badge" class="flex items-center gap-1.5 rounded-full border border-orange-500/25 bg-orange-500/10 px-2 py-1.5 text-[10px] font-bold uppercase tracking-wide text-orange-600 transition-colors duration-300">
+              <span id="live-dot" class="h-1.5 w-1.5 shrink-0 rounded-full bg-orange-500"></span>
+              <span id="live-text" class="hidden sm:inline">Pausado</span>
+            </div>
+            <div class="hidden items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 md:flex" title="Hora local del navegador">
+              <svg class="h-3.5 w-3.5 shrink-0 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>
+              </svg>
+              <span id="nav-clock" class="font-mono text-xs tabular-nums text-slate-600">--:--:--</span>
+            </div>
+            <div id="nav-user" class="hidden items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 sm:flex">
+              <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" aria-hidden="true"></span>
+              <span id="nav-username" class="hidden max-w-[8rem] truncate text-xs font-semibold text-slate-800 sm:inline">—</span>
+              <span id="nav-role" class="rounded-full bg-slate-200 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-slate-600">Operador</span>
+            </div>
+            <button type="button" id="nav-logout" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors duration-200 hover:border-rose-500/40 hover:text-rose-800" title="Cerrar sesión">
+              <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0-4-4m4 4H7m6 4v1a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v1"/>
+              </svg>
+              <span class="hidden sm:inline">Salir</span>
+            </button>
+          </div>
+        </div>
       </header>
 
-      <section id="login-view" class="card">
-        <div class="tabs" role="tablist" aria-label="Tipo de acceso">
-          <button class="tab active" data-role="operator" type="button">Operador</button>
-          <button class="tab" data-role="producer" type="button">Productor</button>
-        </div>
-        <form id="login-form">
-          <label>
-            Usuario
-            <input id="username" name="username" autocomplete="username" required>
-          </label>
-          <label>
-            Contraseña
-            <input id="password" name="password" type="password" autocomplete="current-password" required>
-          </label>
-          <button type="submit">Iniciar sesión</button>
-          <p id="login-error" class="error" role="alert" hidden></p>
-        </form>
-      </section>
-
-      <section id="dashboard-view" hidden>
-        <div class="toolbar">
-          <div>
-            <h2 id="dashboard-title"></h2>
-            <p id="dashboard-subtitle" class="muted"></p>
+      <main class="relative z-10 mx-auto w-full max-w-[1600px] flex-1 px-3 py-5 sm:px-5 sm:py-6 lg:px-8">
+        <div id="service-banner" hidden role="status" class="mb-5 flex flex-wrap items-center gap-3 rounded-2xl border border-orange-500/40 bg-orange-500/10 px-4 py-3 text-sm text-orange-900">
+          <svg class="h-5 w-5 shrink-0 text-orange-700" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3.75m0 3.75h.008v.008H12v-.008ZM10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/>
+          </svg>
+          <div class="min-w-0 flex-1">
+            <p id="service-banner-text" class="font-semibold">El servicio no está listo.</p>
+            <p id="service-banner-detail" class="mt-0.5 text-xs text-orange-800/80">Reintentando automáticamente…</p>
           </div>
-          <button id="logout" class="secondary" type="button">Cerrar sesión</button>
+          <button type="button" id="service-banner-retry" class="rounded-lg border border-orange-400/40 bg-orange-500/10 px-3 py-1.5 text-xs font-bold text-orange-900 transition-colors duration-200 hover:bg-orange-500/20">Reintentar ahora</button>
+          <button type="button" id="service-banner-close" class="rounded-lg px-2 py-1.5 text-xs font-bold text-orange-800/70 transition-colors duration-200 hover:text-slate-900" aria-label="Ocultar aviso">Ocultar</button>
         </div>
-        <div id="sources" class="source-grid"></div>
-        <section id="state-panel" class="card" hidden>
-          <h2>Estado agregado</h2>
-          <div id="state"></div>
-          <h3>Historial</h3>
-          <div id="state-history"></div>
+
+        <!-- ===================== Vista resumen ===================== -->
+        <section id="view-overview" hidden>
+          <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p class="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-600/80">Resumen general</p>
+              <h1 class="mt-1 text-xl font-black tracking-tight text-slate-900 sm:text-2xl">Fuentes de monitoreo</h1>
+              <p id="overview-subtitle" class="mt-1 text-xs text-slate-500 sm:text-sm">Estatus operativo de las Fuentes asignadas.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="overview-updated" class="hidden text-[11px] text-slate-500 sm:inline"></span>
+              <button type="button" id="overview-refresh" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800 transition-colors duration-200 hover:border-emerald-500/40 hover:text-slate-900">
+                <svg id="overview-refresh-icon" class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 0 0 4.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 0 1-15.357-2m15.357 2H15"/>
+                </svg>
+                Actualizar
+              </button>
+            </div>
+          </div>
+
+          <div id="overview-error" hidden class="mb-5 flex flex-wrap items-center gap-3 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-800" role="alert">
+            <span id="overview-error-text" class="min-w-0 flex-1">No fue posible cargar el resumen de Fuentes.</span>
+            <button type="button" id="overview-retry" class="rounded-lg border border-rose-400/40 bg-rose-400/10 px-3 py-1.5 text-xs font-bold text-rose-700 transition-colors duration-200 hover:bg-rose-400/20">Reintentar</button>
+          </div>
+
+          <div id="overview-totals" class="mb-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5"></div>
+          <div id="overview-loading" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3" aria-hidden="true"></div>
+          <div id="overview-empty" hidden class="rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center backdrop-blur-md">
+            <div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
+              <svg class="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2Zm0 0 9 6 9-6"/>
+              </svg>
+            </div>
+            <p class="text-base font-bold text-slate-600">Sin Fuentes de monitoreo disponibles</p>
+            <p id="overview-empty-detail" class="mt-1 text-sm text-slate-500">No hay Fuentes asignadas para este usuario.</p>
+          </div>
+          <div id="overview-sources" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3" aria-live="polite"></div>
         </section>
-        <section id="events-panel" class="card" hidden>
-          <h2>Eventos de monitoreo</h2>
-          <div id="events"></div>
+
+        <!-- ===================== Vista de una fuente ===================== -->
+        <section id="view-source" hidden>
+          <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-[10px] font-bold uppercase tracking-[0.22em] text-orange-500/80">Panel de la Fuente de monitoreo</p>
+              <h1 id="source-title" class="mt-1 truncate text-xl font-black tracking-tight text-slate-900 sm:text-2xl">—</h1>
+              <p id="source-subtitle" class="mt-1 text-xs text-slate-500 sm:text-sm">Cargando información…</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="range-badge" class="rounded-full border border-orange-500/25 bg-orange-500/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-orange-600">7 días · auto</span>
+              <span id="source-updated" class="hidden text-[11px] text-slate-500"></span>
+              <button type="button" id="source-refresh" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800 transition-colors duration-200 hover:border-emerald-500/40 hover:text-slate-900">
+                <svg id="source-refresh-icon" class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 0 0 4.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 0 1-15.357-2m15.357 2H15"/>
+                </svg>
+                Actualizar
+              </button>
+            </div>
+          </div>
+
+          <!-- Barra de filtros -->
+          <div class="mb-5 rounded-2xl border border-slate-200 bg-white p-3.5 backdrop-blur-md sm:p-4" role="group" aria-label="Filtros de rango y Eventos">
+            <div class="flex flex-wrap items-end gap-x-4 gap-y-3">
+              <div>
+                <p class="mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-500">Rango</p>
+                <div id="preset-buttons" class="flex flex-wrap gap-1.5">
+                  <button type="button" data-preset="24h" class="preset-btn rounded-lg border border-slate-300 bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors duration-200 hover:border-orange-500/30 hover:bg-orange-600/20 hover:text-orange-700" aria-pressed="false">24 h</button>
+                  <button type="button" data-preset="7d" class="preset-btn rounded-lg border border-slate-300 bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors duration-200 hover:border-orange-500/30 hover:bg-orange-600/20 hover:text-orange-700" aria-pressed="false">7 días</button>
+                  <button type="button" data-preset="30d" class="preset-btn rounded-lg border border-slate-300 bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors duration-200 hover:border-orange-500/30 hover:bg-orange-600/20 hover:text-orange-700" aria-pressed="false">30 días</button>
+                  <button type="button" data-preset="90d" class="preset-btn rounded-lg border border-slate-300 bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors duration-200 hover:border-orange-500/30 hover:bg-orange-600/20 hover:text-orange-700" aria-pressed="false">90 días</button>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-end gap-2">
+                <div>
+                  <label for="range-from" class="mb-1.5 block text-[10px] font-bold uppercase tracking-widest text-slate-500">Desde</label>
+                  <input type="datetime-local" id="range-from" class="range-input rounded-lg border border-slate-300 bg-slate-100/80 px-2.5 py-1.5 text-xs text-slate-800 outline-none transition-colors duration-200 hover:border-slate-300 focus:border-orange-400/70 focus:ring-2 focus:ring-orange-400/25">
+                </div>
+                <div>
+                  <label for="range-to" class="mb-1.5 block text-[10px] font-bold uppercase tracking-widest text-slate-500">Hasta</label>
+                  <input type="datetime-local" id="range-to" class="range-input rounded-lg border border-slate-300 bg-slate-100/80 px-2.5 py-1.5 text-xs text-slate-800 outline-none transition-colors duration-200 hover:border-slate-300 focus:border-orange-400/70 focus:ring-2 focus:ring-orange-400/25">
+                </div>
+                <button type="button" id="range-apply" class="rounded-lg bg-orange-600 px-3 py-1.5 text-xs font-bold text-white transition-colors duration-200 hover:bg-orange-500">Aplicar</button>
+              </div>
+
+              <div>
+                <label for="bucket-select" class="mb-1.5 block text-[10px] font-bold uppercase tracking-widest text-slate-500">Agrupación</label>
+                <select id="bucket-select" class="rounded-lg border border-slate-300 bg-slate-100/80 px-2.5 py-1.5 text-xs text-slate-800 outline-none transition-colors duration-200 hover:border-slate-300 focus:border-orange-400/70 focus:ring-2 focus:ring-orange-400/25">
+                  <option value="auto">Automática</option>
+                  <option value="5min">5 minutos</option>
+                  <option value="15min">15 minutos</option>
+                  <option value="hour">1 hora</option>
+                  <option value="day">1 día</option>
+                </select>
+              </div>
+
+              <div class="hidden h-9 w-px self-end bg-slate-200 sm:block" aria-hidden="true"></div>
+
+              <div>
+                <label for="filter-status" class="mb-1.5 block text-[10px] font-bold uppercase tracking-widest text-slate-500">Estado del Evento</label>
+                <select id="filter-status" class="rounded-lg border border-slate-300 bg-slate-100/80 px-2.5 py-1.5 text-xs text-slate-800 outline-none transition-colors duration-200 hover:border-slate-300 focus:border-orange-400/70 focus:ring-2 focus:ring-orange-400/25">
+                  <option value="">Todos</option>
+                  <option value="completed">Completado</option>
+                  <option value="pending">Pendiente</option>
+                  <option value="processing">En proceso</option>
+                  <option value="failed">Fallido</option>
+                </select>
+              </div>
+              <div>
+                <label for="filter-classification" class="mb-1.5 block text-[10px] font-bold uppercase tracking-widest text-slate-500">Etapa</label>
+                <select id="filter-classification" class="rounded-lg border border-slate-300 bg-slate-100/80 px-2.5 py-1.5 text-xs text-slate-800 outline-none transition-colors duration-200 hover:border-slate-300 focus:border-orange-400/70 focus:ring-2 focus:ring-orange-400/25">
+                  <option value="">Todas</option>
+                  <option value="verde">Verde (en desarrollo)</option>
+                  <option value="maduro">Maduro (cosecha)</option>
+                  <option value="otro">Otro</option>
+                  <option value="uncertain">Incierto</option>
+                </select>
+              </div>
+
+              <div class="ml-auto flex flex-wrap items-end gap-2">
+                <button type="button" id="auto-refresh" role="switch" aria-checked="false" aria-label="Actualización automática cada 20 segundos" class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors duration-200 hover:border-emerald-500/40 hover:text-emerald-700">
+                  <span class="relative inline-flex h-4 w-7 shrink-0 items-center rounded-full border border-slate-300 bg-white transition-colors duration-200">
+                    <span id="auto-refresh-knob" class="absolute left-0.5 h-2.5 w-2.5 rounded-full bg-slate-300 transition-transform duration-200"></span>
+                  </span>
+                  <span id="auto-refresh-label">En vivo</span>
+                </button>
+                <button type="button" id="filter-refresh" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors duration-200 hover:border-orange-500/40 hover:text-orange-700" title="Actualizar datos">
+                  <svg id="filter-refresh-icon" class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 0 0 4.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 0 1-15.357-2m15.357 2H15"/>
+                  </svg>
+                  Actualizar
+                </button>
+              </div>
+            </div>
+            <p id="range-summary" class="mt-3 border-t border-slate-200/80 pt-2.5 text-[11px] text-slate-500" aria-live="polite"></p>
+          </div>
+
+          <!-- Última captura del Evento más reciente -->
+          <section id="latest-capture" class="mb-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" aria-label="Última captura del Evento más reciente">
+            <div class="grid grid-cols-1 lg:grid-cols-5">
+              <div class="relative min-h-[230px] bg-slate-100 lg:col-span-3">
+                <img id="latest-capture-img" alt="Imagen del Evento más reciente" class="h-full max-h-[430px] min-h-[230px] w-full object-cover" hidden>
+                <div id="latest-capture-loading" class="absolute inset-0 skeleton-shimmer opacity-70" aria-hidden="true"></div>
+                <div id="latest-capture-empty" hidden class="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-linear-to-br from-slate-100 via-white to-emerald-50/70 px-6 text-center">
+                  <svg class="h-10 w-10 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M6.827 6.175A2.31 2.31 0 0 1 5.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 0 0-1.134-.175 2.31 2.31 0 0 1-1.64-1.055l-.822-1.316a2.192 2.192 0 0 0-1.736-1.039 48.774 48.774 0 0 0-5.232 0 2.192 2.192 0 0 0-1.736 1.039l-.821 1.316Z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16.5 12.75a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0Z"/>
+                  </svg>
+                  <p class="text-sm font-semibold text-slate-600">Sin imagen disponible</p>
+                  <p class="max-w-xs text-[11px] text-slate-400">La captura pudo eliminarse por retención o el Evento todavía no tiene archivo crudo.</p>
+                </div>
+                <span class="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-white/60 bg-white/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-700 shadow-sm backdrop-blur">
+                  <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                  Última captura
+                </span>
+                <button type="button" id="latest-capture-open" hidden class="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-lg bg-slate-900/70 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur transition-colors duration-200 hover:bg-slate-900">
+                  <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z"/>
+                  </svg>
+                  Ampliar
+                </button>
+              </div>
+              <div class="flex flex-col gap-3 p-4 sm:p-5 lg:col-span-2">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-orange-600">Evento más reciente</p>
+                    <h2 id="latest-capture-stage" class="mt-1 text-xl font-black tracking-tight text-slate-900">—</h2>
+                    <p id="latest-capture-time" class="mt-0.5 text-[11px] text-slate-500">—</p>
+                  </div>
+                  <span id="latest-capture-status" class="shrink-0 rounded-full border border-slate-300 bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">—</span>
+                </div>
+                <dl class="grid grid-cols-3 gap-2">
+                  <div class="rounded-xl border border-slate-200 bg-slate-50/80 px-2.5 py-2">
+                    <dt class="text-[9px] font-bold uppercase tracking-wider text-slate-500">Temperatura</dt>
+                    <dd id="latest-capture-temp" class="mt-0.5 text-sm font-bold tabular-nums text-orange-600">—</dd>
+                  </div>
+                  <div class="rounded-xl border border-slate-200 bg-slate-50/80 px-2.5 py-2">
+                    <dt class="text-[9px] font-bold uppercase tracking-wider text-slate-500">Humedad</dt>
+                    <dd id="latest-capture-humidity" class="mt-0.5 text-sm font-bold tabular-nums text-emerald-600">—</dd>
+                  </div>
+                  <div class="rounded-xl border border-slate-200 bg-slate-50/80 px-2.5 py-2">
+                    <dt class="text-[9px] font-bold uppercase tracking-wider text-slate-500">Confianza</dt>
+                    <dd id="latest-capture-confidence" class="mt-0.5 text-sm font-bold tabular-nums text-slate-800">—</dd>
+                  </div>
+                </dl>
+                <p id="latest-capture-id" class="truncate font-mono text-[10px] text-slate-400">—</p>
+                <div class="mt-auto flex flex-wrap gap-2">
+                  <button type="button" id="latest-capture-open-secondary" class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white transition-colors duration-200 hover:bg-emerald-500">
+                    Ver imagen
+                  </button>
+                  <button type="button" id="latest-capture-gallery" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors duration-200 hover:border-orange-500/40 hover:text-orange-700">
+                    Ver bitácora
+                  </button>
+                  <button type="button" id="latest-capture-delete" hidden class="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs font-bold text-rose-700 transition-colors duration-200 hover:bg-rose-500/20">
+                    Eliminar captura
+                  </button>
+                </div>
+                <p class="text-[10px] leading-relaxed text-slate-400">La bitácora conserva las capturas anteriores de esta Fuente de monitoreo. El operador puede descartar capturas desalineadas.</p>
+              </div>
+            </div>
+          </section>
+
+          <div id="analytics-error" hidden class="mb-5 flex flex-wrap items-center gap-3 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-800" role="alert">
+            <span id="analytics-error-text" class="min-w-0 flex-1">No fue posible cargar la analítica de la Fuente.</span>
+            <button type="button" id="analytics-retry" class="rounded-lg border border-rose-400/40 bg-rose-400/10 px-3 py-1.5 text-xs font-bold text-rose-700 transition-colors duration-200 hover:bg-rose-400/20">Reintentar</button>
+          </div>
+
+          <!-- KPIs -->
+          <div id="kpi-grid" class="mb-6 grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-4"></div>
+
+          <!-- Gráficas -->
+          <div class="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <div class="rounded-2xl border border-slate-200 bg-white p-4 backdrop-blur-md sm:p-5 lg:col-span-6">
+              <div class="mb-3 flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 class="text-sm font-bold text-slate-900">Temperatura</h2>
+                  <p class="mt-0.5 text-[11px] text-slate-500">Promedio por intervalo · límites agronómicos marcados</p>
+                </div>
+                <span class="rounded-full border border-orange-500/25 bg-orange-500/10 px-2 py-0.5 text-[10px] font-bold text-orange-600">°C</span>
+              </div>
+              <div class="relative h-64 sm:h-72">
+                <div id="chart-temperature" class="h-full w-full"></div>
+                <div id="chart-temperature-loading" class="absolute inset-0 rounded-xl p-2" aria-hidden="true">
+                  <div class="h-full w-full rounded-xl skeleton-shimmer opacity-40"></div>
+                </div>
+                <div id="chart-temperature-empty" hidden class="absolute inset-0 flex flex-col items-center justify-center rounded-xl bg-slate-50/80 text-center">
+                  <svg class="mb-2 h-8 w-8 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z"/>
+                  </svg>
+                  <p class="text-xs font-semibold text-slate-500">Sin datos en el rango seleccionado</p>
+                  <p class="mt-0.5 text-[11px] text-slate-400">Ajusta el rango o la agrupación.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="rounded-2xl border border-slate-200 bg-white p-4 backdrop-blur-md sm:p-5 lg:col-span-6">
+              <div class="mb-3 flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 class="text-sm font-bold text-slate-900">Humedad relativa</h2>
+                  <p class="mt-0.5 text-[11px] text-slate-500">Promedio por intervalo · límites agronómicos marcados</p>
+                </div>
+                <span class="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600">% HR</span>
+              </div>
+              <div class="relative h-64 sm:h-72">
+                <div id="chart-humidity" class="h-full w-full"></div>
+                <div id="chart-humidity-loading" class="absolute inset-0 rounded-xl p-2" aria-hidden="true">
+                  <div class="h-full w-full rounded-xl skeleton-shimmer opacity-40"></div>
+                </div>
+                <div id="chart-humidity-empty" hidden class="absolute inset-0 flex flex-col items-center justify-center rounded-xl bg-slate-50/80 text-center">
+                  <svg class="mb-2 h-8 w-8 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 3v17.25m0 0c-1.381 0-2.5-1.119-2.5-2.5v-1.5a2.5 2.5 0 0 1 5 0v1.5c0 1.381-1.119 2.5-2.5 2.5Zm0 0H5.625a2.625 2.625 0 0 1-2.625-2.625v-1.5A2.625 2.625 0 0 1 5.625 13.5H12"/>
+                  </svg>
+                  <p class="text-xs font-semibold text-slate-500">Sin datos en el rango seleccionado</p>
+                  <p class="mt-0.5 text-[11px] text-slate-400">Ajusta el rango o la agrupación.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="rounded-2xl border border-slate-200 bg-white p-4 backdrop-blur-md sm:p-5 lg:col-span-8">
+              <div class="mb-3 flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 class="text-sm font-bold text-slate-900">Progresión de maduración</h2>
+                  <p class="mt-0.5 text-[11px] text-slate-500">Etapa oficial del análisis por Evento procesado</p>
+                </div>
+                <div class="flex items-center gap-2 text-[10px] font-semibold">
+                  <span class="inline-flex items-center gap-1 text-emerald-600"><span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>Verde</span>
+                  <span class="inline-flex items-center gap-1 text-orange-700"><span class="h-1.5 w-1.5 rounded-full bg-orange-500"></span>Maduro</span>
+                </div>
+              </div>
+              <div class="relative h-64 sm:h-72">
+                <div id="chart-ripeness" class="h-full w-full"></div>
+                <div id="chart-ripeness-loading" class="absolute inset-0 rounded-xl p-2" aria-hidden="true">
+                  <div class="h-full w-full rounded-xl skeleton-shimmer opacity-40"></div>
+                </div>
+                <div id="chart-ripeness-empty" hidden class="absolute inset-0 flex flex-col items-center justify-center rounded-xl bg-slate-50/80 text-center">
+                  <svg class="mb-2 h-8 w-8 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1M7.7 16.3l-2.1 2.1"/>
+                  </svg>
+                  <p class="text-xs font-semibold text-slate-500">Aún no hay clasificaciones de maduración</p>
+                  <p class="mt-0.5 text-[11px] text-slate-400">Requiere Eventos procesados en el rango.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="rounded-2xl border border-slate-200 bg-white p-4 backdrop-blur-md sm:p-5 lg:col-span-4">
+              <div class="mb-3 flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 class="text-sm font-bold text-slate-900">Distribución de maduración</h2>
+                  <p class="mt-0.5 text-[11px] text-slate-500">Clases oficiales del rango</p>
+                </div>
+                <span id="distribution-total" class="rounded-full border border-slate-300 bg-slate-50 px-2 py-0.5 text-[10px] font-bold text-slate-600">—</span>
+              </div>
+              <div class="relative h-64 sm:h-72">
+                <div id="chart-distribution" class="h-full w-full"></div>
+                <div id="chart-distribution-loading" class="absolute inset-0 rounded-xl p-2" aria-hidden="true">
+                  <div class="h-full w-full rounded-xl skeleton-shimmer opacity-40"></div>
+                </div>
+                <div id="chart-distribution-empty" hidden class="absolute inset-0 flex flex-col items-center justify-center rounded-xl bg-slate-50/80 text-center">
+                  <svg class="mb-2 h-8 w-8 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M10.5 6a7.5 7.5 0 1 0 7.5 7.5h-7.5V6Z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13.5 10.5H21A7.5 7.5 0 0 0 13.5 3v7.5Z"/>
+                  </svg>
+                  <p class="text-xs font-semibold text-slate-500">Sin distribución disponible</p>
+                  <p class="mt-0.5 text-[11px] text-slate-400">Aún no hay Eventos clasificados.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Observaciones / insights -->
+          <div class="mb-6 rounded-2xl border border-slate-200 bg-white p-4 backdrop-blur-md sm:p-5">
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">Observaciones y recomendaciones</h2>
+                <p class="mt-0.5 text-[11px] text-slate-500">Apoyo a la decisión calculado a partir de los umbrales configurados</p>
+              </div>
+              <span id="insights-count" class="hidden rounded-full border border-slate-300 bg-slate-50 px-2 py-0.5 text-[10px] font-bold text-slate-600">0</span>
+            </div>
+            <div id="insights-loading" class="grid grid-cols-1 gap-3 md:grid-cols-2" aria-hidden="true">
+              <div class="h-24 rounded-xl skeleton-shimmer opacity-40"></div>
+              <div class="h-24 rounded-xl skeleton-shimmer opacity-40"></div>
+            </div>
+            <div id="insights-empty" hidden class="flex items-center gap-3 rounded-xl border border-slate-200/80 bg-slate-50/80 px-4 py-5">
+              <svg class="h-5 w-5 shrink-0 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>
+              </svg>
+              <p class="text-sm text-slate-500">Sin observaciones: los indicadores del rango están dentro de los parámetros esperados.</p>
+            </div>
+            <div id="insights-list" class="grid grid-cols-1 gap-3 md:grid-cols-2"></div>
+          </div>
+
+          <!-- Eventos -->
+          <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white backdrop-blur-md">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 px-4 py-3">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">Eventos de monitoreo</h2>
+                <p id="events-total" class="mt-0.5 text-[11px] text-slate-500">Cargando Eventos…</p>
+              </div>
+              <div id="events-header-actions" class="flex flex-wrap items-center gap-2">
+                <div class="flex items-center gap-0.5 rounded-lg border border-slate-300 bg-slate-50 p-0.5" role="group" aria-label="Vista de Eventos">
+                  <button type="button" id="events-view-cards" aria-pressed="true" class="rounded-md bg-white px-2.5 py-1 text-[11px] font-bold text-emerald-700 shadow-sm transition-colors duration-200">Tarjetas</button>
+                  <button type="button" id="events-view-table" aria-pressed="false" class="rounded-md px-2.5 py-1 text-[11px] font-bold text-slate-500 transition-colors duration-200 hover:text-slate-800">Tabla</button>
+                </div>
+                <span id="events-mode-badge" class="rounded-full border border-slate-300 bg-slate-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500">Solo lectura</span>
+              </div>
+            </div>
+
+            <div id="events-bulk-bar" hidden class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 bg-emerald-500/5 px-4 py-2.5">
+              <div class="flex items-center gap-2 text-xs text-slate-600">
+                <span id="events-bulk-count" class="rounded-full bg-emerald-500/15 px-2 py-0.5 font-bold text-emerald-600">0</span>
+                <span>seleccionados</span>
+                <button type="button" id="events-bulk-clear" class="rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-500 transition-colors duration-200 hover:text-slate-900">Limpiar</button>
+              </div>
+              <button type="button" id="events-bulk-delete" class="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/15 px-3 py-1.5 text-xs font-bold text-rose-800 transition-colors duration-200 hover:bg-rose-500/25 disabled:cursor-not-allowed disabled:opacity-50" disabled>
+                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L5.16 6.79m13.84 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"/>
+                </svg>
+                Eliminar seleccionados
+              </button>
+            </div>
+
+            <div id="events-error" hidden class="flex flex-wrap items-center gap-3 border-b border-rose-500/20 bg-rose-500/10 px-4 py-3 text-sm text-rose-800" role="alert">
+              <span id="events-error-text" class="min-w-0 flex-1">No fue posible cargar los Eventos.</span>
+              <button type="button" id="events-retry" class="rounded-lg border border-rose-400/40 bg-rose-400/10 px-3 py-1.5 text-xs font-bold text-rose-700 transition-colors duration-200 hover:bg-rose-400/20">Reintentar</button>
+            </div>
+
+            <div id="events-loading" class="space-y-2 p-4" aria-hidden="true">
+              <div class="h-9 w-full rounded-lg skeleton-shimmer opacity-40"></div>
+              <div class="h-9 w-full rounded-lg skeleton-shimmer opacity-40"></div>
+              <div class="h-9 w-full rounded-lg skeleton-shimmer opacity-40"></div>
+              <div class="h-9 w-3/4 rounded-lg skeleton-shimmer opacity-40"></div>
+            </div>
+
+            <div id="events-empty" hidden class="px-4 py-12 text-center">
+              <div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
+                <svg class="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M6.827 6.175A2.31 2.31 0 0 1 5.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 0 0-1.134-.175 2.31 2.31 0 0 1-1.64-1.055l-.822-1.316a2.192 2.192 0 0 0-1.736-1.039 48.774 48.774 0 0 0-5.232 0 2.192 2.192 0 0 0-1.736 1.039l-.821 1.316Z"/>
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16.5 12.75a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0Z"/>
+                </svg>
+              </div>
+              <p class="text-base font-bold text-slate-600">Sin Eventos de monitoreo</p>
+              <p id="events-empty-detail" class="mt-1 text-sm text-slate-500">No hay Eventos que coincidan con los filtros actuales.</p>
+              <button type="button" id="events-clear-filters" class="mt-4 rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 transition-colors duration-200 hover:border-emerald-500/40 hover:text-slate-900">Limpiar filtros</button>
+            </div>
+
+            <div id="events-cards" class="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 xl:grid-cols-3"></div>
+
+            <div id="events-table-wrap" hidden class="overflow-x-auto custom-scrollbar">
+              <table id="events-table" class="w-full min-w-[720px] text-left text-sm">
+                <thead id="events-thead" class="border-b border-slate-200/80 bg-slate-50/80 text-[10px] uppercase tracking-wider text-slate-500"></thead>
+                <tbody id="events-tbody" class="divide-y divide-slate-200/70"></tbody>
+              </table>
+            </div>
+
+            <div id="events-pagination" class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 px-4 py-2.5">
+              <p id="events-page-info" class="text-[11px] text-slate-500">—</p>
+              <div class="flex items-center gap-1.5">
+                <button type="button" id="events-prev" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors duration-200 hover:border-orange-500/40 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40" disabled aria-label="Eventos anteriores">‹ Anterior</button>
+                <button type="button" id="events-next" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors duration-200 hover:border-orange-500/40 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40" disabled aria-label="Eventos siguientes">Siguiente ›</button>
+              </div>
+            </div>
+          </div>
         </section>
-        <p id="dashboard-error" class="error" role="alert" hidden></p>
-      </section>
-    </main>
-    <script type="module" src="/panel/app.js"></script>
+      </main>
+
+      <footer class="relative z-10 border-t border-slate-200/80 px-4 py-3">
+        <div class="mx-auto flex w-full max-w-[1600px] flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400">
+          <p>CHROMAT Server · Panel de monitoreo agrícola</p>
+          <p>Todos los horarios se muestran en tu hora local (<span id="tz-label">—</span>)</p>
+        </div>
+      </footer>
+    </div>
+
+    <!-- ===================== Modal de eliminación ===================== -->
+    <div id="modal-delete" hidden class="fixed inset-0 z-[70]" role="dialog" aria-modal="true" aria-labelledby="delete-title" aria-describedby="delete-desc">
+      <div class="absolute inset-0 bg-white/95 backdrop-blur-sm" data-close-modal="delete" aria-hidden="true"></div>
+      <div class="relative z-10 mx-auto my-6 max-h-[calc(100vh-3rem)] w-[calc(100vw-1.5rem)] max-w-2xl overflow-y-auto rounded-2xl border border-slate-300 bg-white/95 p-4 shadow-2xl shadow-slate-300/80 custom-scrollbar sm:my-10 sm:p-6" role="document">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-rose-500">Acción destructiva</p>
+            <h2 id="delete-title" class="mt-1 text-lg font-bold text-slate-900">Eliminar evento</h2>
+            <p id="delete-desc" class="mt-1 text-xs text-slate-500">Esta acción es permanente y no se puede deshacer.</p>
+          </div>
+          <button type="button" id="delete-close" class="rounded-lg p-1.5 text-slate-500 transition-colors duration-200 hover:bg-slate-100 hover:text-slate-900" aria-label="Cerrar diálogo" data-close-modal="delete">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18 18 6M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-5">
+          <div id="delete-summary" class="sm:col-span-3"></div>
+          <div id="delete-image-wrap" class="sm:col-span-2">
+            <div class="relative flex h-36 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white/85">
+              <div id="delete-image-loading" class="absolute inset-0 p-3" aria-hidden="true">
+                <div class="h-full w-full rounded-lg skeleton-shimmer opacity-40"></div>
+              </div>
+              <img id="delete-image" alt="Vista previa del Evento seleccionado" class="hidden max-h-36 w-auto max-w-full object-contain">
+              <div id="delete-image-fallback" hidden class="flex flex-col items-center justify-center gap-1 px-3 text-center">
+                <svg class="h-6 w-6 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 0 1 3.182 0l5.159 5.159m-1.5-1.5 1.409-1.409a2.25 2.25 0 0 1 3.182 0l2.909 2.909M3.75 21h16.5A2.25 2.25 0 0 0 22.5 18.75V5.25A2.25 2.25 0 0 0 20.25 3H3.75A2.25 2.25 0 0 0 1.5 5.25v13.5A2.25 2.25 0 0 0 3.75 21Z"/>
+                </svg>
+                <p class="text-[10px] text-slate-500">Sin imagen disponible</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <label for="delete-reason" class="mt-4 block text-[11px] font-bold uppercase tracking-wider text-slate-500">Motivo (opcional)</label>
+        <textarea id="delete-reason" rows="2" maxlength="200" placeholder="Por ejemplo: captura desalineada o foto basura"
+          class="mt-1.5 w-full resize-none rounded-xl border border-slate-300 bg-slate-100/80 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 outline-none transition-colors duration-200 hover:border-slate-300 focus:border-rose-400/70 focus:ring-2 focus:ring-rose-400/25"></textarea>
+        <div class="mt-1 flex items-start justify-between gap-3">
+          <p id="delete-error" role="alert" class="empty:hidden text-xs text-rose-600"></p>
+          <p id="delete-counter" class="shrink-0 text-[10px] tabular-nums text-slate-400">0/200</p>
+        </div>
+
+        <div class="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200/80 pt-4">
+          <button type="button" id="delete-cancel" class="rounded-xl border border-slate-300 bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-800 transition-colors duration-200 hover:border-slate-400 hover:text-slate-900" data-close-modal="delete">Cancelar</button>
+          <button type="button" id="delete-confirm" class="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-sm font-bold text-white shadow-lg shadow-rose-900/10 transition-colors duration-200 hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-60">
+            <svg id="delete-confirm-spinner" class="hidden h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4Z"></path>
+            </svg>
+            <span id="delete-confirm-label">Eliminar evento</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================== Visor de imagen ===================== -->
+    <div id="modal-lightbox" hidden class="fixed inset-0 z-[80]" role="dialog" aria-modal="true" aria-labelledby="lightbox-title">
+      <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" data-close-modal="lightbox" aria-hidden="true"></div>
+      <div class="relative z-10 mx-auto flex h-full max-w-5xl flex-col px-3 py-4 sm:px-6 sm:py-6" role="document">
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <h2 id="lightbox-title" class="truncate text-sm font-bold text-slate-900">Vista previa del Evento</h2>
+            <p id="lightbox-caption" class="mt-0.5 truncate text-[11px] text-slate-500"></p>
+          </div>
+          <button type="button" id="lightbox-close" class="rounded-lg border border-slate-200 bg-slate-100 p-2 text-slate-600 transition-colors duration-200 hover:border-rose-500/40 hover:text-slate-900" aria-label="Cerrar visor" data-close-modal="lightbox">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18 18 6M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
+        <div class="mt-3 flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white/95">
+          <img id="lightbox-img" alt="" class="max-h-full max-w-full object-contain">
+          <p id="lightbox-fallback" hidden class="px-6 text-center text-sm text-slate-500">La imagen del Evento ya no está disponible.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Notificaciones -->
+    <div id="toast-region" class="fixed right-3 top-20 z-[90] flex w-[calc(100vw-1.5rem)] max-w-sm flex-col gap-2" aria-live="polite" aria-atomic="false"></div>
   </body>
 </html>

@@ -1,0 +1,130 @@
+@import "tailwindcss";
+
+@source "../public/**/*.{html,js}";
+
+@layer base {
+    :root {
+        color-scheme: light;
+        --shadow-glow-emerald: 0 10px 30px rgba(16, 185, 129, 0.14), 0 0 60px rgba(16, 185, 129, 0.06);
+        --shadow-glow-orange: 0 10px 30px rgba(249, 115, 22, 0.16), 0 0 60px rgba(249, 115, 22, 0.06);
+        --shadow-glow-rose: 0 10px 30px rgba(244, 63, 94, 0.14), 0 0 60px rgba(244, 63, 94, 0.06);
+        --shadow-glow-cyan: 0 10px 30px rgba(16, 185, 129, 0.14), 0 0 60px rgba(16, 185, 129, 0.06);
+        --shadow-glow-blue: 0 10px 30px rgba(16, 185, 129, 0.14), 0 0 60px rgba(16, 185, 129, 0.06);
+        --shadow-glow-violet: 0 10px 30px rgba(249, 115, 22, 0.14), 0 0 60px rgba(249, 115, 22, 0.06);
+        --shadow-glow-amber: 0 10px 30px rgba(249, 115, 22, 0.16), 0 0 60px rgba(249, 115, 22, 0.06);
+    }
+
+    body {
+        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    [hidden] {
+        display: none !important;
+    }
+}
+
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes shimmer {
+    0% {
+        background-position: 200% 0;
+    }
+    100% {
+        background-position: -200% 0;
+    }
+}
+
+@keyframes toastIn {
+    from {
+        opacity: 0;
+        transform: translateY(-8px) scale(0.98);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@layer components {
+    .custom-scrollbar::-webkit-scrollbar {
+        height: 6px;
+        width: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+        background: rgba(226, 232, 240, 0.9);
+        border-radius: 14px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+        background: rgba(16, 185, 129, 0.4);
+        border-radius: 14px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+        background: rgba(16, 185, 129, 0.65);
+    }
+
+    .fade-in-up {
+        animation: fadeInUp 0.6s ease-out both;
+    }
+    .delay-1 { animation-delay: 0.1s; }
+    .delay-2 { animation-delay: 0.25s; }
+    .delay-3 { animation-delay: 0.4s; }
+    .delay-4 { animation-delay: 0.55s; }
+
+    .skeleton-shimmer {
+        background: linear-gradient(
+            90deg,
+            rgba(226, 232, 240, 0.95) 25%,
+            rgba(203, 213, 225, 0.7) 50%,
+            rgba(226, 232, 240, 0.95) 75%
+        );
+        background-size: 200% 100%;
+        animation: shimmer 1.8s ease-in-out infinite;
+    }
+
+    .preset-btn-active {
+        background-color: rgba(249, 115, 22, 0.12);
+        color: rgb(194, 65, 12);
+        border-color: rgba(249, 115, 22, 0.45);
+    }
+
+    .toast-in {
+        animation: toastIn 0.25s ease-out both;
+    }
+}
+
+@utility glow-cyan {
+    box-shadow: var(--shadow-glow-cyan);
+}
+
+@utility glow-rose {
+    box-shadow: var(--shadow-glow-rose);
+}
+
+@utility glow-blue {
+    box-shadow: var(--shadow-glow-blue);
+}
+
+@utility glow-emerald {
+    box-shadow: var(--shadow-glow-emerald);
+}
+
+@utility glow-violet {
+    box-shadow: var(--shadow-glow-violet);
+}
+
+@utility glow-amber {
+    box-shadow: var(--shadow-glow-amber);
+}
+
+@utility glow-orange {
+    box-shadow: var(--shadow-glow-orange);
+}

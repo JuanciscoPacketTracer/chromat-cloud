@@ -3,6 +3,14 @@ const DEFAULT_CONSECUTIVE_EVENTS = 3;
 const DEFAULT_MAXIMUM_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const DEFAULT_MINIMUM_ALERT_INTERVAL_MS = 0;
 
+export const DEFAULT_AGGREGATION_CONFIG = Object.freeze({
+  ruleVersion: "1",
+  confidenceThreshold: DEFAULT_CONFIDENCE_THRESHOLD,
+  consecutiveEvents: DEFAULT_CONSECUTIVE_EVENTS,
+  maximumAgeMs: DEFAULT_MAXIMUM_AGE_MS,
+  minimumAlertIntervalMs: DEFAULT_MINIMUM_ALERT_INTERVAL_MS,
+});
+
 function isValidDate(value) {
   return typeof value === "string" && !Number.isNaN(Date.parse(value));
 }

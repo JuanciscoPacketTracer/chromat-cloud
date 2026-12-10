@@ -155,7 +155,18 @@ Importe `~/chromat-server-ca.crt` como autoridad para sitios web en el navegador
 Si anteriormente aceptó una excepción de certificado, cierre y reinicie el
 navegador. Abra `https://IP_VM/panel/` e inicie sesión como `admin`. No
 introduzca la contraseña si el navegador indica que la conexión no es segura.
-El panel aparece vacío hasta crear una Fuente de monitoreo.
+
+El panel aparece vacío hasta crear una Fuente de monitoreo. Después del acceso
+muestra un resumen general con KPIs y alertas; por fuente, la captura más
+reciente, una bitácora de imágenes, temperatura, humedad y maduración con tres
+gráficas, filtros por rango con presets y modo en vivo. El operador puede
+revisar y ampliar la imagen, y eliminar capturas basura con confirmación y
+auditoría; el productor consulta sus fuentes y ve sus capturas en línea, sin
+poder borrar.
+
+Los activos del panel (Tailwind compilado, jQuery y ApexCharts) están
+versionados y se sirven desde la VM. El navegador no necesita Internet: solo
+alcanzar la VM por LAN/TLS.
 
 ## 7. Actualizar el servidor
 

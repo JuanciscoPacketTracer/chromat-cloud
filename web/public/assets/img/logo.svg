@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="CHROMAT">
+  <defs>
+    <linearGradient id="chromat-leaf" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#22d3ee"/>
+    </linearGradient>
+    <linearGradient id="chromat-frame" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#6ee7b7"/>
+      <stop offset="100%" stop-color="#0891b2"/>
+    </linearGradient>
+  </defs>
+  <rect x="3.5" y="7.5" width="57" height="40" rx="11" fill="none" stroke="url(#chromat-frame)" stroke-width="3"/>
+  <path d="M22 35c0-9.4 7.6-17 17-17 0 9.4-7.6 17-17 17Z" fill="url(#chromat-leaf)"/>
+  <path d="M22 35c3.2-5.4 7.6-9.8 13-13" fill="none" stroke="#0f172a" stroke-width="2" stroke-linecap="round" opacity="0.45"/>
+  <path d="M25 47.5v4.5M39 47.5v4.5M20 56h24" fill="none" stroke="url(#chromat-frame)" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="52.5" cy="14.5" r="3" fill="#34d399"/>
+</svg>

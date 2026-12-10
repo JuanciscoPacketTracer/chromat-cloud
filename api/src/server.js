@@ -7,8 +7,17 @@ import os from "node:os";
 import path from "node:path";
 import argon2 from "argon2";
 import mysql from "mysql2/promise";
+import { parseThresholds, resolveBucket, resolveRange } from "./analytics.js";
 import { isBelowFreeSpaceThreshold } from "./capacity.js";
 import { databaseConfig } from "./database.js";
+import {
+  getOverview,
+  getSourceAnalytics,
+  getSourceRow,
+  listSourceEvents as querySourceEvents,
+  parseEventListFilters,
+} from "./dashboard.js";
+import { deleteEvents, normalizeEventIds, normalizeReason } from "./event-deletion.js";
 import { migrate } from "./migrate.js";
 import { mysqlToIso, toMysqlTimestamp } from "./time.js";
 
@@ -26,6 +35,7 @@ const minimumFreePercent = Number.parseFloat(
 if (!Number.isFinite(minimumFreePercent) || minimumFreePercent < 0 || minimumFreePercent > 100) {
   throw new Error("RAW_MIN_FREE_PERCENT must be between 0 and 100");
 }
+const panelThresholds = parseThresholds(process.env);
 const pool = mysql.createPool({
   ...databaseConfig(4),
   enableKeepAlive: true,
@@ -82,56 +92,52 @@ function parseJsonBody(request) {
   });
 }
 
-async function listSourceEvents(response, sourceId) {
-  const [rows] = await pool.query(
-    `SELECT e.event_id, e.occurred_at, e.received_at, e.processed_at,
-            e.clock_suspect, e.status, e.crop, e.derived_data,
-            ar.run_id, ar.algorithm, ar.algorithm_version, ar.model_version,
-            ar.model_sha256, ar.started_at, ar.completed_at, ar.result
-       FROM monitoring_events e
-       LEFT JOIN analysis_runs ar ON ar.run_id = e.current_result_run_id
-      WHERE e.source_id = ?
-      ORDER BY e.occurred_at DESC
-      LIMIT 100`,
-    [sourceId],
-  );
-  sendJson(response, 200, {
-    events: rows.map((event) => ({
-      event_id: event.event_id,
-      occurred_at: mysqlToIso(event.occurred_at),
-      received_at: mysqlToIso(event.received_at),
-      processed_at: event.processed_at ? mysqlToIso(event.processed_at) : null,
-      clock_suspect: Boolean(event.clock_suspect),
-      status: event.status,
-      crop: event.crop,
-      current_result: event.run_id
-        ? {
-            run_id: Number(event.run_id),
-            algorithm: event.algorithm,
-            algorithm_version: event.algorithm_version,
-            model_version: event.model_version,
-            model_sha256: event.model_sha256,
-            started_at: mysqlToIso(event.started_at),
-            completed_at: mysqlToIso(event.completed_at),
-            result: event.result,
-          }
-        : null,
-    })),
+function parseOptionalJsonBody(request) {
+  return new Promise((resolve, reject) => {
+    let body = "";
+    request.setEncoding("utf8");
+    request.on("data", (chunk) => {
+      body += chunk;
+      if (body.length > 8_192) {
+        reject(Object.assign(new Error("body_too_large"), { statusCode: 413 }));
+      }
+    });
+    request.on("end", () => {
+      if (body.trim() === "") {
+        resolve({});
+        return;
+      }
+      try {
+        const parsed = JSON.parse(body);
+        resolve(parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {});
+      } catch {
+        reject(Object.assign(new Error("invalid_json"), { statusCode: 400 }));
+      }
+    });
+    request.on("error", reject);
   });
 }
 
-async function adminListSourceEvents(request, response, sourceId) {
+async function sendSourceEvents(response, sourceId, parsedUrl, { imagePathPrefix = null } = {}) {
+  const filters = parseEventListFilters(parsedUrl.searchParams);
+  const body = await querySourceEvents(pool, sourceId, filters, {
+    includeImage: Boolean(imagePathPrefix),
+    imagePathPrefix: imagePathPrefix ?? undefined,
+  });
+  sendJson(response, 200, body);
+}
+
+async function adminListSourceEvents(request, response, sourceId, parsedUrl) {
   const session = await authenticateAdmin(request, response);
   if (!session) return;
-  const [sources] = await pool.query(
-    "SELECT 1 FROM monitoring_sources WHERE source_id = ? LIMIT 1",
-    [sourceId],
-  );
-  if (sources.length !== 1) {
+  const source = await getSourceRow(pool, sourceId);
+  if (!source) {
     errorResponse(response, 404, "not_found", "Source not found");
     return;
   }
-  await listSourceEvents(response, sourceId);
+  await sendSourceEvents(response, sourceId, parsedUrl, {
+    imagePathPrefix: "/api/v1/admin",
+  });
 }
 
 async function listSourceState(response, sourceId) {
@@ -242,6 +248,235 @@ async function adminListSourceStateHistory(request, response, sourceId, parsedUr
     parsedUrl.searchParams.get("crop"),
     parseHistoryLimit(parsedUrl),
   );
+}
+
+async function adminOverview(request, response, parsedUrl) {
+  const session = await authenticateAdmin(request, response);
+  if (!session) return;
+  const range = resolveRange(parsedUrl.searchParams);
+  const body = await getOverview(pool, {
+    role: "admin",
+    range,
+    thresholds: panelThresholds,
+  });
+  sendJson(response, 200, body);
+}
+
+async function adminSourceAnalytics(request, response, sourceId, parsedUrl) {
+  const session = await authenticateAdmin(request, response);
+  if (!session) return;
+  const source = await getSourceRow(pool, sourceId);
+  if (!source) {
+    errorResponse(response, 404, "not_found", "Source not found");
+    return;
+  }
+  const range = resolveRange(parsedUrl.searchParams);
+  const bucket = resolveBucket(
+    parsedUrl.searchParams.get("bucket"),
+    range.from,
+    range.to,
+  );
+  const body = await getSourceAnalytics(pool, {
+    source,
+    range,
+    bucket,
+    thresholds: panelThresholds,
+  });
+  sendJson(response, 200, body);
+}
+
+async function producerAuthorizedSource(request, response, sourceId) {
+  const session = await authenticateProducer(request, response);
+  if (!session) return null;
+  const [rows] = await pool.query(
+    `SELECT s.source_id, s.name, s.crop, s.is_test, s.status
+       FROM producer_source_assignments a
+       JOIN monitoring_sources s ON s.source_id = a.source_id
+      WHERE a.producer_id = ? AND a.source_id = ?
+        AND a.permission = 'read' AND s.status = 'active'
+      LIMIT 1`,
+    [session.producer_id, sourceId],
+  );
+  if (rows.length !== 1) {
+    errorResponse(response, 404, "not_found", "Source not found");
+    return null;
+  }
+  return { session, source: rows[0] };
+}
+
+async function producerOverview(request, response, parsedUrl) {
+  const session = await authenticateProducer(request, response);
+  if (!session) return;
+  const range = resolveRange(parsedUrl.searchParams);
+  const body = await getOverview(pool, {
+    role: "producer",
+    producerId: session.producer_id,
+    range,
+    thresholds: panelThresholds,
+  });
+  sendJson(response, 200, body);
+}
+
+async function producerSourceAnalytics(request, response, sourceId, parsedUrl) {
+  const authorized = await producerAuthorizedSource(request, response, sourceId);
+  if (!authorized) return;
+  const range = resolveRange(parsedUrl.searchParams);
+  const bucket = resolveBucket(
+    parsedUrl.searchParams.get("bucket"),
+    range.from,
+    range.to,
+  );
+  const body = await getSourceAnalytics(pool, {
+    source: authorized.source,
+    range,
+    bucket,
+    thresholds: panelThresholds,
+  });
+  sendJson(response, 200, body);
+}
+
+function resolveRawFilePath(storagePath) {
+  if (typeof storagePath !== "string" || storagePath.trim() === "") return null;
+  const resolvedRoot = path.resolve(rawRoot);
+  const resolvedPath = path.resolve(resolvedRoot, storagePath);
+  return resolvedPath.startsWith(`${resolvedRoot}${path.sep}`)
+    ? resolvedPath
+    : null;
+}
+
+async function sendEventImage(request, response, sourceId, eventId, { operatorId = null, role = "operator" } = {}) {
+  const [rows] = await pool.query(
+    `SELECT r.storage_path, r.media_type
+       FROM raw_files r
+      WHERE r.source_id = ? AND r.event_id = ? AND r.storage_path IS NOT NULL
+      LIMIT 1`,
+    [sourceId, eventId],
+  );
+  const absolutePath = rows[0]
+    ? resolveRawFilePath(rows[0].storage_path)
+    : null;
+  if (!absolutePath) {
+    await audit("event_image_denied", request, operatorId, {
+      source_id: sourceId,
+      event_id: eventId,
+      role,
+      reason: "missing_or_invalid_path",
+    });
+    errorResponse(response, 404, "not_found", "Event image not found");
+    return;
+  }
+  try {
+    await fsp.access(absolutePath, fs.constants.R_OK);
+  } catch {
+    errorResponse(response, 404, "not_found", "Event image not found");
+    return;
+  }
+  response.writeHead(200, {
+    "content-type": rows[0].media_type || "application/octet-stream",
+    "cache-control": "no-store",
+    "content-disposition": `inline; filename="${eventId}"`,
+  });
+  const stream = fs.createReadStream(absolutePath);
+  stream.on("error", () => {
+    if (!response.headersSent) {
+      errorResponse(response, 404, "not_found", "Event image not found");
+    } else {
+      response.destroy();
+    }
+  });
+  stream.pipe(response);
+}
+
+async function adminEventImage(request, response, sourceId, eventId) {
+  const session = await authenticateAdmin(request, response);
+  if (!session) return;
+  await sendEventImage(request, response, sourceId, eventId, {
+    operatorId: session.operator_id,
+    role: "operator",
+  });
+}
+
+async function producerEventImage(request, response, sourceId, eventId) {
+  const authorized = await producerAuthorizedSource(request, response, sourceId);
+  if (!authorized) return;
+  await sendEventImage(request, response, sourceId, eventId, {
+    role: "producer",
+  });
+}
+
+function deletionAuditWriter(request, session) {
+  return (connection, action, metadata) =>
+    writeAudit(connection, action, request, session.operator_id, metadata);
+}
+
+async function adminDeleteEvent(request, response, sourceId, eventId) {
+  const session = await adminSessionWithCsrf(request, response);
+  if (!session) return;
+  const body = await parseOptionalJsonBody(request);
+  const reason = normalizeReason(body.reason);
+  const result = await deleteEvents({
+    pool,
+    rawRoot,
+    sourceId,
+    eventIds: [eventId],
+    reason,
+    operatorId: session.operator_id,
+    writeAudit: deletionAuditWriter(request, session),
+  });
+  if (result.deleted.length === 0) {
+    const skipReason = result.skipped[0]?.reason;
+    if (skipReason === "event_busy") {
+      errorResponse(
+        response,
+        409,
+        "event_busy",
+        "Event is currently being processed and cannot be deleted",
+      );
+      return;
+    }
+    errorResponse(response, 404, "not_found", "Event not found");
+    return;
+  }
+  const single = result.deleted[0];
+  sendJson(response, 200, {
+    deleted: true,
+    event_id: single.event_id,
+    crop: single.crop,
+    files_removed: single.files_removed,
+    derived_rows_deleted: result.derived_rows_deleted,
+    state_rebuilt: result.state_rebuilt,
+    deleted_at: result.deleted_at,
+    ...(result.file_errors.length > 0 ? { file_errors: result.file_errors } : {}),
+  });
+}
+
+async function adminBulkDeleteEvents(request, response, sourceId) {
+  const session = await adminSessionWithCsrf(request, response);
+  if (!session) return;
+  const body = await parseOptionalJsonBody(request);
+  const eventIds = normalizeEventIds(body.event_ids);
+  const reason = normalizeReason(body.reason);
+  const result = await deleteEvents({
+    pool,
+    rawRoot,
+    sourceId,
+    eventIds,
+    reason,
+    operatorId: session.operator_id,
+    writeAudit: deletionAuditWriter(request, session),
+  });
+  sendJson(response, 200, {
+    deleted: result.deleted.map(({ event_id, crop, files_removed }) => ({
+      event_id,
+      crop,
+      files_removed,
+    })),
+    skipped: result.skipped,
+    files_removed: result.files_removed,
+    state_rebuilt: result.state_rebuilt,
+    deleted_at: result.deleted_at,
+    ...(result.file_errors.length > 0 ? { file_errors: result.file_errors } : {}),
+  });
 }
 
 async function writeAudit(connection, action, request, operatorId = null, metadata = null) {
@@ -760,6 +995,10 @@ async function adminCleanupTestSource(request, response, sourceId) {
     await connection.query("DELETE FROM jobs WHERE source_id = ?", [sourceId]);
     await connection.query("DELETE FROM raw_files WHERE source_id = ?", [sourceId]);
     await connection.query("DELETE FROM monitoring_events WHERE source_id = ?", [sourceId]);
+    await connection.query(
+      "DELETE FROM monitoring_event_deletions WHERE source_id = ?",
+      [sourceId],
+    );
     await connection.query("DELETE FROM monitoring_source_keys WHERE source_id = ?", [sourceId]);
     await connection.query("DELETE FROM monitoring_sources WHERE source_id = ?", [sourceId]);
     await connection.commit();
@@ -1378,6 +1617,35 @@ async function ingestEvent(request, response, sourceId) {
     try {
       await connection.beginTransaction();
       transactionStarted = true;
+      const [deletionRows] = await connection.query(
+        `SELECT image_sha256 FROM monitoring_event_deletions
+          WHERE source_id = ? AND event_id = ? LIMIT 1`,
+        [sourceId, eventId],
+      );
+      if (deletionRows.length > 0) {
+        await connection.rollback();
+        transactionStarted = false;
+        await fsp.rm(upload.temporaryPath, { force: true });
+        if (
+          deletionRows[0].image_sha256 &&
+          deletionRows[0].image_sha256 !== image.sha256
+        ) {
+          errorResponse(
+            response,
+            409,
+            "event_conflict",
+            "event_id was deleted with a different image",
+          );
+          return;
+        }
+        sendJson(response, 200, {
+          event_id: eventId,
+          status: "deleted",
+          deleted: true,
+          status_url: `/api/v1/events/${eventId}`,
+        });
+        return;
+      }
       const [existingRows] = await connection.query(
         `SELECT e.status, e.image_sha256, e.received_at, r.storage_path, r.staged_path,
                 r.state AS raw_state
@@ -1620,6 +1888,10 @@ const server = http.createServer(async (request, response) => {
       await adminMetrics(request, response);
       return;
     }
+    if (request.method === "GET" && parsedUrl.pathname === "/api/v1/admin/overview") {
+      await adminOverview(request, response, parsedUrl);
+      return;
+    }
     if (
       request.method === "POST" &&
       parsedUrl.pathname === "/api/v1/admin/capacity/resume"
@@ -1667,6 +1939,71 @@ const server = http.createServer(async (request, response) => {
     }
     if (request.method === "GET" && parsedUrl.pathname === "/api/v1/admin/sources") {
       await adminListSources(request, response);
+      return;
+    }
+    const adminSourceAnalyticsMatch = parsedUrl.pathname.match(
+      /^\/api\/v1\/admin\/sources\/([0-9a-f-]{36})\/analytics$/i,
+    );
+    if (
+      request.method === "GET" &&
+      adminSourceAnalyticsMatch &&
+      isUuidV4(adminSourceAnalyticsMatch[1])
+    ) {
+      await adminSourceAnalytics(
+        request,
+        response,
+        adminSourceAnalyticsMatch[1].toLowerCase(),
+        parsedUrl,
+      );
+      return;
+    }
+    const adminEventImageMatch = parsedUrl.pathname.match(
+      /^\/api\/v1\/admin\/sources\/([0-9a-f-]{36})\/events\/([0-9a-f-]{36})\/image$/i,
+    );
+    if (
+      request.method === "GET" &&
+      adminEventImageMatch &&
+      isUuidV4(adminEventImageMatch[1]) &&
+      isUuidV4(adminEventImageMatch[2])
+    ) {
+      await adminEventImage(
+        request,
+        response,
+        adminEventImageMatch[1].toLowerCase(),
+        adminEventImageMatch[2].toLowerCase(),
+      );
+      return;
+    }
+    const adminBulkDeleteMatch = parsedUrl.pathname.match(
+      /^\/api\/v1\/admin\/sources\/([0-9a-f-]{36})\/events\/bulk-delete$/i,
+    );
+    if (
+      request.method === "POST" &&
+      adminBulkDeleteMatch &&
+      isUuidV4(adminBulkDeleteMatch[1])
+    ) {
+      await adminBulkDeleteEvents(
+        request,
+        response,
+        adminBulkDeleteMatch[1].toLowerCase(),
+      );
+      return;
+    }
+    const adminEventDeleteMatch = parsedUrl.pathname.match(
+      /^\/api\/v1\/admin\/sources\/([0-9a-f-]{36})\/events\/([0-9a-f-]{36})$/i,
+    );
+    if (
+      request.method === "DELETE" &&
+      adminEventDeleteMatch &&
+      isUuidV4(adminEventDeleteMatch[1]) &&
+      isUuidV4(adminEventDeleteMatch[2])
+    ) {
+      await adminDeleteEvent(
+        request,
+        response,
+        adminEventDeleteMatch[1].toLowerCase(),
+        adminEventDeleteMatch[2].toLowerCase(),
+      );
       return;
     }
     const adminSourceHistoryMatch = parsedUrl.pathname.match(
@@ -1741,6 +2078,7 @@ const server = http.createServer(async (request, response) => {
         request,
         response,
         adminSourceEventsMatch[1].toLowerCase(),
+        parsedUrl,
       );
       return;
     }
@@ -1775,6 +2113,43 @@ const server = http.createServer(async (request, response) => {
     }
     if (request.method === "GET" && parsedUrl.pathname === "/api/v1/producer/sources") {
       await producerSources(request, response);
+      return;
+    }
+    if (request.method === "GET" && parsedUrl.pathname === "/api/v1/producer/overview") {
+      await producerOverview(request, response, parsedUrl);
+      return;
+    }
+    const producerSourceAnalyticsMatch = parsedUrl.pathname.match(
+      /^\/api\/v1\/producer\/sources\/([0-9a-f-]{36})\/analytics$/i,
+    );
+    if (
+      request.method === "GET" &&
+      producerSourceAnalyticsMatch &&
+      isUuidV4(producerSourceAnalyticsMatch[1])
+    ) {
+      await producerSourceAnalytics(
+        request,
+        response,
+        producerSourceAnalyticsMatch[1].toLowerCase(),
+        parsedUrl,
+      );
+      return;
+    }
+    const producerEventImageMatch = parsedUrl.pathname.match(
+      /^\/api\/v1\/producer\/sources\/([0-9a-f-]{36})\/events\/([0-9a-f-]{36})\/image$/i,
+    );
+    if (
+      request.method === "GET" &&
+      producerEventImageMatch &&
+      isUuidV4(producerEventImageMatch[1]) &&
+      isUuidV4(producerEventImageMatch[2])
+    ) {
+      await producerEventImage(
+        request,
+        response,
+        producerEventImageMatch[1].toLowerCase(),
+        producerEventImageMatch[2].toLowerCase(),
+      );
       return;
     }
     const producerSourceStateMatch = parsedUrl.pathname.match(
@@ -1836,19 +2211,16 @@ const server = http.createServer(async (request, response) => {
       producerSourceEventsMatch &&
       isUuidV4(producerSourceEventsMatch[1])
     ) {
-      const session = await authenticateProducer(request, response);
-      if (!session) return;
       const sourceId = producerSourceEventsMatch[1].toLowerCase();
-      const [assignment] = await pool.query(
-        `SELECT 1 FROM producer_source_assignments
-          WHERE producer_id = ? AND source_id = ? AND permission = 'read'`,
-        [session.producer_id, sourceId],
+      const authorized = await producerAuthorizedSource(
+        request,
+        response,
+        sourceId,
       );
-      if (assignment.length !== 1) {
-        errorResponse(response, 404, "not_found", "Source not found");
-        return;
-      }
-      await listSourceEvents(response, sourceId);
+      if (!authorized) return;
+      await sendSourceEvents(response, sourceId, parsedUrl, {
+        imagePathPrefix: "/api/v1/producer",
+      });
       return;
     }
     const producerEventMatch = parsedUrl.pathname.match(
@@ -1920,12 +2292,10 @@ const server = http.createServer(async (request, response) => {
   } catch (error) {
     console.error(JSON.stringify({ event: "request_failed", error: error.message }));
     const statusCode = error.statusCode ?? (error.code === "ER_DUP_ENTRY" ? 409 : 503);
-    errorResponse(
-      response,
-      statusCode,
-      statusCode === 503 ? "not_ready" : error.message,
-      statusCode === 503 ? "Service is not ready" : "Invalid request",
-    );
+    const errorCode = error.apiCode ?? (statusCode === 503 ? "not_ready" : error.message);
+    const message = error.apiMessage ??
+      (statusCode === 503 ? "Service is not ready" : "Invalid request");
+    errorResponse(response, statusCode, errorCode, message);
   }
 });
 
